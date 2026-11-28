@@ -74,7 +74,9 @@ function validateRequiredColors(cfg) {
       missing.push('Plastic Trim Color');
     }
 
-    if (!(cfg.innerTrimCol || hasText(cfg.innerTrimCustomColor))) {
+    if (cfg.wheelStyleType === 'R8' && cfg.completeTrim) {
+      if (!['Classic Carbon Fiber','Chrome'].includes(cfg.completeTrim)) missing.push('Complete trim');
+    } else if (!(cfg.innerTrimCol || hasText(cfg.innerTrimCustomColor))) {
       missing.push('Inner Trim Color');
     }
   }
@@ -94,7 +96,9 @@ function validateRequiredColors(cfg) {
     }
   }
 
-  if (cfg.paddleShifters === 'Urus Style' && !['Red','Blue','Yellow','Black','Silver','Green','Carbon Fiber','Red Carbon Fiber','Forged Carbon Fiber','Red Forged Carbon Fiber','Blue Forged Carbon Fiber'].includes(cfg.urusPaddleColor)) missing.push('Urus Style Color');
+  if (cfg.paddleShifters === 'Sport Style' && !(cfg.brand === 'AUDI' && cfg.wheelStyleType === 'R8')) missing.push('Sport Style requires an R8 wheel');
+  if (cfg.startStopButtons && cfg.buttonConfiguration && !['Standard configuration','R8 configuration'].includes(cfg.buttonConfiguration)) missing.push('Button configuration');
+  if (['Urus Style','Sport Style'].includes(cfg.paddleShifters) && !['Red','Blue','Yellow','Black','Silver','Green','Carbon Fiber','Red Carbon Fiber','Forged Carbon Fiber','Red Forged Carbon Fiber','Blue Forged Carbon Fiber'].includes(cfg.urusPaddleColor)) missing.push('Urus Style Color');
   if (cfg.paddleShifters === 'Magnetic' && cfg.paddleLength && !['Short','Long'].includes(cfg.paddleLength)) missing.push('Paddle Length');
   return missing;
 }
@@ -516,7 +520,7 @@ async function calcServerPrice(cfg) {
   if (cfg.airbagUpgrade === true)    price += (rules.airbag_upgrade  || 75);
 
   // Magnetic paddle shifters: +$25 for all brands/styles
-  if (['Magnetic','Urus Style'].includes(cfg.paddleShifters) || (hasSourcePaddles && ['Glossy Carbon', 'Matte Carbon', 'Forged Carbon', 'Racing Style 1', 'Racing Style 2'].includes(cfg.paddleShifters))) price += (rules.paddle_magnetic || 25);
+  if (['Magnetic','Urus Style','Sport Style'].includes(cfg.paddleShifters) || (hasSourcePaddles && ['Glossy Carbon', 'Matte Carbon', 'Forged Carbon', 'Racing Style 1', 'Racing Style 2'].includes(cfg.paddleShifters))) price += (rules.paddle_magnetic || 25);
 
   if (usesBmw2D && ['Glossy Carbon','Matte Carbon','Forged Carbon'].includes(cfg.bmwLowerTrim)) price += (rules.bmw_lower_trim ?? 50);
 

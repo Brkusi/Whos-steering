@@ -55,7 +55,7 @@ export function visibleOrderFields(build, snapshot) {
   const stripe = !bmw2010 && !yoke;
   return [
     ...identity, 'wheelStyleType',
-    ...(audi && build.wheelStyleType === 'R8' ? ['startStopButtons'] : []),
+    ...(audi && build.wheelStyleType === 'R8' ? ['startStopButtons', ...(build.startStopButtons === 'yes' ? ['buttonConfiguration'] : [])] : []),
     ...(!source && !(audi && build.wheelStyleType === 'R8') ? ['wheelStyle'] : []),
     ...(source && !b85(build) ? ['bmwShape'] : []),
     ...(usesBmw2D(build) ? ['bmwLowerTrim'] : []),
@@ -67,14 +67,14 @@ export function visibleOrderFields(build, snapshot) {
     ...(wheel?.stitch !== false ? ['stitchColor'] : []),
     'paddleShifters',
     ...(build.paddleShifters === 'Magnetic' ? ['paddleLength'] : []),
-    ...(audi && build.paddleShifters === 'Urus Style' ? ['urusPaddleColor'] : []),
-    ...(audi && build.wheelStyleType === 'B9' && build.paddleShifters === 'Standard' ? ['paddleFinish'] : []),
+    ...(audi && ['Urus Style','Sport Style'].includes(build.paddleShifters) ? ['urusPaddleColor'] : []),
+    ...(audi && ['B9','R8'].includes(build.wheelStyleType) && build.paddleShifters === 'Standard' ? ['paddleFinish'] : []),
     ...(racing ? ['b85PaddleMaterial', 'b85PaddleSymbolCol'] : []),
     ...(racing && build.b85PaddleMaterial === 'Forged Carbon' ? ['b85PaddleCarbonCol'] : []),
     'topBottomMat', ...gripColor(build.topBottomMat, 'topBottomCol', 'topBottomCarbonCol'),
     'sideMat', ...gripColor(build.sideMat, 'sideCol', 'sideCarbonCol'),
     ...(audi && !rs ? ['audiBadge'] : []),
-    ...(audi && !rs && !b85(build) ? ['plasticTrimCol', 'innerTrimCol'] : []),
+    ...(audi && !rs && !b85(build) ? ['plasticTrimCol', build.wheelStyleType === 'R8' ? 'completeTrim' : 'innerTrimCol'] : []),
     'airbagCompat',
     ...(!bmw2010 && (airbag || rs) ? ['airbagUpgrade'] : []),
     'heated', ...(!bmw2010 ? ['laneAssist'] : []),
@@ -96,10 +96,12 @@ export function adminOrderOptions(key, build) {
     case 'bmwLowerTrim': return usesBmw2D(build) ? choices(['Original', 'Glossy Carbon', 'Matte Carbon', 'Forged Carbon']) : null;
     case 'paddleShifters': {
       const originals = !sourceWheelHasPaddles(build) ? ['Standard'] : b85(build) ? ['None','Standard','Racing Style 1','Racing Style 2','Magnetic','Urus Style'] : usesSource2D(build) ? F_SERIES_PADDLES : ['Standard'];
-      return choices(paddleOptions(originals, build.brand), paddleLabel);
+      return choices(paddleOptions(originals, build.brand, build.wheelStyleType), paddleLabel);
     }
     case 'paddleLength': return choices(['Short', 'Long']);
     case 'paddleFinish': return { Normal: 'Classic (silver & black)', Stealth: 'Black (all black)' };
+    case 'buttonConfiguration': return choices(['Standard configuration','R8 configuration']);
+    case 'completeTrim': return choices(['Classic Carbon Fiber','Chrome']);
     case 'urusPaddleColor': return choices(URUS_PADDLE_COLORS);
     case 'b85PaddleMaterial': return b85(build) ? choices(['Classic Carbon', 'Forged Carbon']) : null;
     case 'audiBadge': return build.brand === 'AUDI' ? choices(build.wheelStyleType === 'R8' ? ['RS', 'S', 'R8'] : ['RS', 'S']) : null;

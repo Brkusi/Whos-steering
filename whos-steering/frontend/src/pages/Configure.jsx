@@ -348,7 +348,10 @@ function currentWheelOptions(config) {
     ...(isAudiRS2020(config) ? {bmwLowerTrim:'Original'} : {}),
     ...(isAudiB85(config) && !B85_PADDLES.includes(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
     ...(source2D && !sourceWheelHasPaddles(config) && !isUniversalPaddle(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
-    ...(!source2D && !['Standard','Magnetic','Urus Style'].includes(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
+    ...(!source2D && !paddleOptions(['Standard'],config.brand,config.wheelStyleType).includes(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
+    ...(config.brand === 'AUDI' && config.wheelStyleType === 'R8'
+      ? {completeTrim:config.completeTrim || 'Classic Carbon Fiber',buttonConfiguration:config.buttonConfiguration || 'Standard configuration'}
+      : {completeTrim:undefined,buttonConfiguration:undefined,startStopButtons:false}),
     innerTrimMatchCarbon:false,
     audiBadge:config.audiBadge === 'R8' && config.wheelStyleType !== 'R8' ? 'RS' : config.audiBadge,
   };
@@ -560,7 +563,7 @@ export default function Configure() {
         e.plasticTrimColor = true;
       }
 
-      if (!cfg.innerTrimCol && !textValue(cfg.innerTrimCustomColor)) {
+      if (cfg.wheelStyleType !== 'R8' && !cfg.innerTrimCol && !textValue(cfg.innerTrimCustomColor)) {
         e.innerTrimColor = true;
       }
     }
@@ -622,7 +625,7 @@ export default function Configure() {
       ['Wheel Style Type', bmwStyleLabel(cfg.wheelStyleType)],
 
       cfg.brand === 'AUDI' && cfg.wheelStyleType === 'R8'
-        ? ['Start / Stop & Drive Select Buttons', cfg.startStopButtons ? 'Yes (+$40)' : 'No']
+        ? ['Buttons', cfg.startStopButtons ? cfg.buttonConfiguration + ' (+$40)' : 'No']
         : null,
 
       [cfg.brand === 'AUDI' ? 'LED Display Strip' : 'RPM Gauge',
@@ -643,11 +646,11 @@ export default function Configure() {
       usesSource2D(cfg) ? ['Wheel Shape', cfg.bmwShape || 'Round'] : null,
       usesBmw2D(cfg) ? ['Lower Trim', cfg.bmwLowerTrim || 'Original'] : null,
       ['Paddle Shifters', paddleLabel(cfg.paddleShifters)],
-      cfg.paddleShifters === 'Urus Style' ? ['Urus Style Color', cfg.urusPaddleColor] : null,
+      ['Urus Style','Sport Style'].includes(cfg.paddleShifters) ? ['Paddle color', cfg.urusPaddleColor] : null,
       cfg.paddleShifters === 'Magnetic'
         ? ['Paddle Length', cfg.paddleLength || 'Short']
         : null,
-      cfg.brand === 'AUDI' && cfg.wheelStyleType === 'B9' && cfg.paddleShifters === 'Standard'
+      cfg.brand === 'AUDI' && ['B9','R8'].includes(cfg.wheelStyleType) && cfg.paddleShifters === 'Standard'
         ? ['Paddle Finish', cfg.paddleFinish === 'Stealth' ? 'Black (all black)' : 'Classic (silver & black)']
         : null,
 
@@ -662,7 +665,7 @@ export default function Configure() {
         ? ['Plastic Trim Color', configuredColor(cfg.plasticTrimCol, cfg.plasticTrimCustomColor)]
         : null,
       cfg.brand === 'AUDI' && !isAudiRS2020(cfg) && !isAudiB85(cfg)
-        ? ['Inner Trim Color',
+        ? cfg.wheelStyleType === 'R8' ? ['Complete trim',cfg.completeTrim] : ['Inner Trim Color',
             configuredColor(cfg.innerTrimCol, cfg.innerTrimCustomColor)]
         : null,
 
@@ -855,13 +858,21 @@ export default function Configure() {
 
           {/* Style */}
           <div ref={styleRef} data-step="style" style={{ scrollMarginTop: stepScrollMargin }}>
-          {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Start / Stop & Drive Select Buttons">
+          {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Steering wheel buttons">
             <Toggle
               label="Add Buttons"
               sub="+$40.00"
               value={cfg.startStopButtons}
               onChange={v => set('startStopButtons', v)}
             />
+            {cfg.startStopButtons && <>
+              <div style={{display:'flex',flexWrap:'wrap',gap:8,marginTop:12}}>
+                {['Standard configuration','R8 configuration'].map(pack => <button key={pack} type="button" className={`ob${cfg.buttonConfiguration === pack ? ' on' : ''}`} aria-pressed={cfg.buttonConfiguration === pack} onClick={() => set('buttonConfiguration',pack)}>
+                  {pack}<small style={{display:'block'}}>Drive Select · Push to Start{pack === 'R8 configuration' && ' · Race · Exhaust'}</small>
+                </button>)}
+              </div>
+              <p role="status">Your car must already support Drive Select and Push to Start{cfg.buttonConfiguration === 'R8 configuration' ? ', Race mode, and the switchable exhaust' : ''} for these buttons to work.</p>
+            </>}
           </Sect>}
 
           {isAudiB85(cfg) && <Sect label="Wheel Style" value="Sport (Flat Bottom)"><p style={{color:'var(--t)',margin:0}}>Sport flat-bottom shape with standard steering wheel buttons included.</p></Sect>}
@@ -928,17 +939,17 @@ export default function Configure() {
           )}
 
           {/* Paddles */}
-          {<Sect label="Paddle Shifters" value={paddleLabel(cfg.paddleShifters) + (cfg.paddleShifters === 'Magnetic' ? ` · ${cfg.paddleLength}` : isAudi && cfg.wheelStyleType === 'B9' && cfg.paddleShifters === 'Standard' ? ` · ${cfg.paddleFinish === 'Stealth' ? 'Black' : 'Classic'}` : '')}>
+          {<Sect label="Paddle Shifters" value={paddleLabel(cfg.paddleShifters) + (cfg.paddleShifters === 'Magnetic' ? ` · ${cfg.paddleLength}` : isAudi && ['B9','R8'].includes(cfg.wheelStyleType) && cfg.paddleShifters === 'Standard' ? ` · ${cfg.paddleFinish === 'Stealth' ? 'Black' : 'Classic'}` : '')}>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 7 }}>
-              {paddleOptions(!sourceWheelHasPaddles(cfg) ? ['Standard'] : isAudiB85(cfg) ? B85_PADDLES : usesSource2D(cfg) ? F_SERIES_PADDLES : ['Standard'],cfg.brand).map(o => (
+              {paddleOptions(!sourceWheelHasPaddles(cfg) ? ['Standard'] : isAudiB85(cfg) ? B85_PADDLES : usesSource2D(cfg) ? F_SERIES_PADDLES : ['Standard'],cfg.brand,cfg.wheelStyleType).map(o => (
                 <button key={o} aria-pressed={cfg.paddleShifters === o} className={`ob${cfg.paddleShifters === o ? ' on' : ''}`} onClick={() => set('paddleShifters', o)}>
-                  {o === 'Standard' && usesSource2D(cfg) ? 'Original paddles' : o === 'None' ? 'No paddles' : paddleLabel(o)}{isUniversalPaddle(o) || o.includes('Carbon') || o.startsWith('Racing Style') ? ' (+$25.00)' : ''}
+                  {o === 'Standard' && usesSource2D(cfg) ? 'Original paddles' : o === 'None' ? 'No paddles' : paddleLabel(o)}{o === 'Sport Style' || isUniversalPaddle(o) || o.includes('Carbon') || o.startsWith('Racing Style') ? ' (+$25.00)' : ''}
                 </button>
               ))}
             </div>
-            {cfg.paddleShifters === 'Urus Style' && <div style={{marginTop:12}}>
-              <div className="fl">Urus Style Color</div>
-              <UrusPaddleOptions selected={cfg.urusPaddleColor} onSelect={v => set('urusPaddleColor', v)} />
+            {['Urus Style','Sport Style'].includes(cfg.paddleShifters) && <div style={{marginTop:12}}>
+              <div className="fl">{cfg.paddleShifters} Color</div>
+              <UrusPaddleOptions sport={cfg.paddleShifters === 'Sport Style'} selected={cfg.urusPaddleColor} onSelect={v => set('urusPaddleColor', v)} />
             </div>}
             {isAudiB85(cfg) && cfg.paddleShifters?.startsWith('Racing Style') && <div style={{marginTop:16}}>
               <div className="fl">Paddle finish</div>
@@ -949,7 +960,7 @@ export default function Configure() {
               {cfg.b85PaddleMaterial === 'Forged Carbon' && <CustomColorInput label="Type Any Paddle Carbon Color:" value={cfg.b85PaddleCarbonCustomColor} onChange={v => set('b85PaddleCarbonCustomColor', v)} />}
               <CustomColorInput label="Type Any Paddle Symbol Color:" value={cfg.b85PaddleSymbolCustomColor} onChange={v => set('b85PaddleSymbolCustomColor', v)} />
             </div>}
-            {isAudi && cfg.wheelStyleType === 'B9' && cfg.paddleShifters === 'Standard' && (
+            {isAudi && ['B9','R8'].includes(cfg.wheelStyleType) && cfg.paddleShifters === 'Standard' && (
               <div style={{ marginTop: 14 }}>
                 <div style={{ fontSize: 14, color: 'var(--t)', letterSpacing: 1, textTransform: 'uppercase', marginBottom: 8 }}>Standard Paddle Finish</div>
                 <div role="group" aria-label="Standard paddle finish" style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
@@ -1015,11 +1026,13 @@ export default function Configure() {
                 <CustomColorInput label="Type Any Color:" value={cfg.plasticTrimCustomColor || ''} onChange={v => { set('plasticTrimCustomColor', v); set('plasticTrimCol', null); }} />
                 {errors.plasticTrimColor && <div className="err-msg" style={{ marginTop: 8 }}>Please choose a plastic trim color.</div>}
               </Sect>
-              <Sect label="Inner Trim Color *" value={configuredColor(cfg.innerTrimCol, cfg.innerTrimCustomColor)}>
+              {cfg.wheelStyleType === 'R8' ? <Sect label="Complete trim" value={cfg.completeTrim}><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Classic Carbon Fiber','Chrome'].map(finish => <button type="button" key={finish} className={`ob${cfg.completeTrim === finish ? ' on' : ''}`} aria-pressed={cfg.completeTrim === finish} onClick={() => set('completeTrim',finish)}>
+                  <img alt="" src={`/models/audi-r8/trim-${finish === 'Chrome' ? 'chrome' : 'carbon'}.webp`} style={{display:'block',width:70,height:58,objectFit:'contain',margin:'0 auto 6px'}} />{finish}
+                </button>)}</div></Sect> : <Sect label="Inner Trim Color *" value={configuredColor(cfg.innerTrimCol, cfg.innerTrimCustomColor)}>
                 <ColorGrid colors={COLORS} selected={cfg.innerTrimCol} onSelect={v => { set('innerTrimCol', v); set('innerTrimCustomColor', ''); }} />
                 <CustomColorInput label="Type Any Color:" value={cfg.innerTrimCustomColor || ''} onChange={v => { set('innerTrimCustomColor', v); set('innerTrimCol', null); }} />
                 {errors.innerTrimColor && <div className="err-msg" style={{ marginTop: 8 }}>Please choose an inner trim color.</div>}
-              </Sect></>}
+              </Sect>}</>}
             </>
           )}
 

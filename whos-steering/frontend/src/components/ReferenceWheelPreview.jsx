@@ -1,3 +1,4 @@
+import {drawR8} from '../lib/audiR8Renderer';
 import {applyReferenceFinishes} from '../lib/referenceFinishes';
 import {addUrusPaddlesToCanvas} from '../lib/urusPaddleOverlay';
 import {fitPreviewCanvas} from '../lib/previewFraming';
@@ -46,12 +47,15 @@ export default function ReferenceWheelPreview({src,alt,led,config}) {
     image.onload=async()=>{if(!active)return;const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
       const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
       const photo=src.includes('audi-r8-front')?'r8':'lci';
-      applyReferenceFinishes(ctx,photo,gripColor,coverColor);
+      if(photo==='r8'){
+        clearStockPaddles(ctx,photo);
+        await drawR8(ctx,config);
+      }else applyReferenceFinishes(ctx,photo,gripColor,coverColor);
       if(led){
         const texture=createLedArtwork();
         drawLedDisplay(ctx,texture,{x:.27*image.width,y:.092*image.height,width:.46*image.width,height:.04*image.height,rise:.035*image.height});
       }
-      if(['Urus Style','Magnetic'].includes(config?.paddleShifters)){
+      if(photo!=='r8' && ['Urus Style','Magnetic'].includes(config?.paddleShifters)){
         clearStockPaddles(ctx,photo);
         if(config.paddleShifters==='Magnetic'){
           const pair=new Image();pair.src=config.paddleLength==='Long'?'/magnetic-long.svg':'/magnetic-short.svg';
@@ -61,6 +65,6 @@ export default function ReferenceWheelPreview({src,alt,led,config}) {
       }
       if(active&&ref.current)fitPreviewCanvas(canvas,ref.current);
     };image.src=src;return()=>{active=false;};
-  },[src,led,gripColor,coverColor,config?.paddleShifters,config?.urusPaddleColor,config?.paddleLength]);
+  },[src,led,gripColor,coverColor,config]);
   return <PreviewZoom className="reference-wheel-preview"><canvas ref={ref} role="img" aria-label={alt} style={{width:'100%',height:'100%',objectFit:'contain'}}/></PreviewZoom>;
 }
