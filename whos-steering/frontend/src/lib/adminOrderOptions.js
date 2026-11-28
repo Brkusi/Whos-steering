@@ -1,5 +1,5 @@
-import { AIRBAG_MATS, B85_MATERIAL_COLORS, SIDE_MATS, TOP_BOTTOM_MATS, materialChoices, materialLabel } from './data';
-import { F_SERIES_PADDLES, sourceWheelHasPaddles, sourceWheelShapes, usesBmw2D, usesSource2D } from './bmwFSeriesConfiguration';
+import { AUDI_PRESETS, BMW_PRESETS, INFINITI_PRESETS, AIRBAG_MATS, B85_MATERIAL_COLORS, SIDE_MATS, TOP_BOTTOM_MATS, materialChoices, materialLabel } from './data';
+import { F_SERIES_PADDLES, isAudiRS2020, isBmw2010, sourceWheelHasPaddles, sourceWheelShapes, sourceWheelStyle, sourceWheelSupportsLed, usesBmw2D, usesSource2D } from './bmwFSeriesConfiguration';
 import { INFINITI_LOGO_FINISHES } from './infinitiAirbagConfiguration';
 import { paddleLabel, paddleOptions, URUS_PADDLE_COLORS } from './paddleOptions';
 import { VEHICLE_MAKES } from './vehicleCompatibility';
@@ -8,6 +8,84 @@ import { orderColorOptions } from './orderBuildDisplay';
 
 const choices = (values, label = value => value) => Object.fromEntries(values.map(value => [value, label(value)]));
 const b85 = build => build.brand === 'AUDI' && build.wheelStyleType === 'B8.5';
+
+const presets = [...AUDI_PRESETS, ...BMW_PRESETS, ...INFINITI_PRESETS].filter(Boolean);
+const identity = ['brand', 'vehicleYear', 'vehicleModel'];
+const gripColor = (material, regular, carbon) => typeof material === 'string' && material && material !== 'Matte Carbon'
+  ? [material.includes('Carbon') ? carbon : regular] : [];
+
+export function visibleOrderFields(build, snapshot) {
+  if (!build) return [];
+  if (snapshot.productType === 'airbag-cover') {
+    return [...identity, 'airbagMat', 'airbagCol', 'airbagStitchColor', 'infinitiLogoFinish', 'infinitiLogoCol'];
+  }
+
+  const preset = presets.find(option => option.id === snapshot.presetId);
+  if (snapshot.fixedPreset || snapshot.readyToShip || preset?.customizable === false) {
+    return preset?.readyShipOption || snapshot.paddleShifterSpaceInserts === true ? ['paddleShifterSpaceInserts'] : [];
+  }
+  if (snapshot.isPreset || preset) {
+    const audi = build.brand === 'AUDI';
+    const m1m2 = build.brand === 'BMW' && (preset?.features.some(feature => feature.includes('M1')) || snapshot.m1m2Buttons === true);
+    return [
+      ...identity, 'compatibility', ...(audi ? ['audiBadge', 'airbagCompat'] : []),
+      'airbagUpgrade', 'heated', 'laneAssist', ...(m1m2 ? ['m1m2Buttons'] : []), 'customNotes',
+    ];
+  }
+  if (snapshot.productId || snapshot.productType) return [];
+  if (!stylesForBrand(build.brand).some(style => style.style === build.wheelStyleType)) {
+    // Older orders may not identify a wheel family. Keep documented common
+    // specifications and let the admin choose the family to see its options.
+    const recorded = [
+      'paddleShifters', 'topBottomMat', 'sideMat', 'airbagCompat', 'heated',
+      ...gripColor(build.topBottomMat, 'topBottomCol', 'topBottomCarbonCol'),
+      ...gripColor(build.sideMat, 'sideCol', 'sideCarbonCol'),
+    ].filter(key => build[key] != null && build[key] !== '');
+    return [...identity, 'wheelStyleType', ...recorded, 'customNotes'];
+  }
+
+  const audi = build.brand === 'AUDI';
+  const rs = isAudiRS2020(build);
+  const bmw2010 = isBmw2010(build);
+  const source = usesSource2D(build);
+  const wheel = sourceWheelStyle(build);
+  const yoke = source && build.bmwShape === 'Yoke';
+  const airbag = build.airbagCompat === 'yes';
+  const racing = b85(build) && build.paddleShifters?.startsWith('Racing Style');
+  const stripe = !bmw2010 && !yoke;
+  return [
+    ...identity, 'wheelStyleType',
+    ...(audi && build.wheelStyleType === 'R8' ? ['startStopButtons'] : []),
+    ...(!source && !(audi && build.wheelStyleType === 'R8') ? ['wheelStyle'] : []),
+    ...(source && !b85(build) ? ['bmwShape'] : []),
+    ...(usesBmw2D(build) ? ['bmwLowerTrim'] : []),
+    ...(!source || sourceWheelSupportsLed(build) ? ['ledDisplay'] : []),
+    ...(bmw2010 && !yoke ? ['bmwRing'] : []),
+    ...(stripe ? ['stripeConceptId'] : []),
+    ...(stripe && build.stripeConceptId === 'single' ? ['stripeColor'] : []),
+    ...(stripe && build.stripeConceptId === 'tri' ? ['triKey'] : []),
+    ...(wheel?.stitch !== false ? ['stitchColor'] : []),
+    'paddleShifters',
+    ...(build.paddleShifters === 'Magnetic' ? ['paddleLength'] : []),
+    ...(audi && build.paddleShifters === 'Urus Style' ? ['urusPaddleColor'] : []),
+    ...(audi && build.wheelStyleType === 'B9' && build.paddleShifters === 'Standard' ? ['paddleFinish'] : []),
+    ...(racing ? ['b85PaddleMaterial', 'b85PaddleSymbolCol'] : []),
+    ...(racing && build.b85PaddleMaterial === 'Forged Carbon' ? ['b85PaddleCarbonCol'] : []),
+    'topBottomMat', ...gripColor(build.topBottomMat, 'topBottomCol', 'topBottomCarbonCol'),
+    'sideMat', ...gripColor(build.sideMat, 'sideCol', 'sideCarbonCol'),
+    ...(audi && !rs ? ['audiBadge'] : []),
+    ...(audi && !rs && !b85(build) ? ['plasticTrimCol', 'innerTrimCol'] : []),
+    'airbagCompat',
+    ...(!bmw2010 && (airbag || rs) ? ['airbagUpgrade'] : []),
+    'heated', ...(!bmw2010 ? ['laneAssist'] : []),
+    ...(airbag ? ['airbagMat'] : []),
+    ...(airbag && build.airbagMat ? ['airbagCol'] : []),
+    ...(airbag && wheel?.airbagStitch !== false ? ['airbagStitchColor'] : []),
+    ...(airbag && audi && !b85(build) ? ['audiLogoCol'] : []),
+    ...(airbag && build.brand === 'DODGE_SRT' ? ['dodgeAirbagTrimCol', 'dodgeLogoCol'] : []),
+    'customNotes',
+  ];
+}
 
 export function adminOrderOptions(key, build) {
   switch (key) {

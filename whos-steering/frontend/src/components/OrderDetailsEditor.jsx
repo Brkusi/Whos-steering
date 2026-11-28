@@ -4,7 +4,7 @@ import { bmwStyleLabel } from '../lib/bmwFSeriesConfiguration';
 import { VEHICLE_MAKES } from '../lib/vehicleCompatibility';
 import { stylesForBrand } from '../lib/wheelStyles';
 import fields from '../lib/orderEditFields.json';
-import { adminOrderOptions } from '../lib/adminOrderOptions';
+import { adminOrderOptions, visibleOrderFields } from '../lib/adminOrderOptions';
 import { savedBuildValue, orderBuildLabel, colorOverrides } from '../lib/orderBuildDisplay';
 
 function configValue(config, key) {
@@ -17,21 +17,19 @@ function initialValues(order) {
   return {
     contact: Object.fromEntries(Object.keys(fields.contact).map(key => [key, (key === 'guest_email' ? order.customer_email || order.guest_email : order[key]) || ''])),
     items: (order.items || []).filter(Boolean).map(item => {
+      const snapshot = item.config?.config_json || {};
       let config = null;
       if (item.config) {
-        const snapshot = item.config.config_json || {};
         const itemFamily = item.item_detail?.split(' · ')[1];
         const family = savedBuildValue(item.config, 'wheelStyleType') || (itemFamily && stylesForBrand(savedBuildValue(item.config, 'brand'))
           .find(style => style.label === itemFamily || style.style === itemFamily || bmwStyleLabel(style.style) === itemFamily)?.style);
-        config = Object.fromEntries(Object.keys(fields.configuration).flatMap(key => {
-          const value = key === 'wheelStyleType' && family ? family : configValue(item.config, key);
-          const material = savedBuildValue(item.config, key.startsWith('topBottom') ? 'topBottomMat' : 'sideMat');
-          if (!value && ['topBottomCol', 'sideCol'].includes(key) && material?.includes('Carbon')) return [];
-          if (!value && ['topBottomCarbonCol', 'sideCarbonCol'].includes(key) && !material?.includes('Carbon')) return [];
-          return Object.hasOwn(snapshot, key) || value !== '' || key === 'customNotes' ? [[key, value]] : [];
-        }));
+        config = Object.fromEntries(Object.keys(fields.configuration).map(key => [key, configValue(item.config, key)]));
+        if (family) config.wheelStyleType = family;
+        for (const [material, regular, carbon] of [['topBottomMat', 'topBottomCol', 'topBottomCarbonCol'], ['sideMat', 'sideCol', 'sideCarbonCol']]) {
+          if (config[material]?.includes('Carbon') && !config[carbon] && !Object.hasOwn(snapshot, carbon)) config[carbon] = config[regular];
+        }
       }
-      return { id: item.id, item_name: item.item_name, item_detail: item.item_detail || '', config };
+      return { id: item.id, item_name: item.item_name, item_detail: item.item_detail || '', config, snapshot };
     }),
   };
 }
@@ -114,9 +112,12 @@ export default function OrderDetailsEditor({ order, onSaved, onCancel }) {
     setWorking(true);
     setError('');
     try {
-      const items = draft.items.map(({ id, config, ...item }, index) => {
+      const items = draft.items.map(({ id, config, snapshot, ...item }, index) => {
         const before = original.items[index];
+        const visible = visibleOrderFields(config, snapshot);
+        const editable = new Set([...visible, ...visible.map(key => colorOverrides[key]).filter(Boolean)]);
         const configChanges = Object.fromEntries(Object.entries(diff(config || {}, before.config || {}))
+          .filter(([key]) => editable.has(key))
           .map(([key, value]) => [key, fields.configuration[key][2] ? value === 'yes' : value]));
         const itemChanges = diff(item, before);
         return { id, ...itemChanges, config: configChanges };
@@ -159,10 +160,9 @@ export default function OrderDetailsEditor({ order, onSaved, onCancel }) {
           onChange={event => changeItem(item.id, () => ({ item_name: event.target.value }))} /></label>
         <label>Description<textarea className="fi" maxLength={1500} value={item.item_detail}
           onChange={event => changeItem(item.id, () => ({ item_detail: event.target.value }))} /></label>
-        {Object.entries(item.config || {}).filter(([key]) => !Object.values(colorOverrides).includes(key) ||
-          !Object.entries(colorOverrides).some(([option, custom]) => custom === key && Object.hasOwn(item.config, option)))
-          .map(([key, value]) => <BuildField key={key} field={key} value={value} build={item.config}
-            onChange={updates => changeConfiguration(item.id, order.items.find(row => row?.id === item.id)?.config?.brand, updates)} />)}
+        {visibleOrderFields(item.config, item.snapshot).map(key => <BuildField key={key} field={key}
+          value={item.config[key]} build={item.config}
+          onChange={updates => changeConfiguration(item.id, item.config.brand, updates)} />)}
       </div>
     </fieldset>)}
     {emailFailed && <p role="alert">The corrections were saved. The email could not be sent. Retry the notification below.</p>}

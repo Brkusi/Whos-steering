@@ -16,7 +16,12 @@ test('prefills snapshot and legacy options, offers wheel-specific options and sa
     items: [{
       id: 'item', item_name: 'Audi Custom Wheel', item_detail: '2016 Audi S4 · B8.5 · Forged Carbon',
       config: {
-        config_json: { brand: 'AUDI', stitchColor: '#CC2200', heated: false, b85PaddleSymbolCol: '#111111' },
+        config_json: {
+          brand: 'AUDI', stitchColor: '#CC2200', heated: false, b85PaddleSymbolCol: '#111111',
+          bmwLowerTrim: 'Original', startStopButtons: false, bmwShape: 'Flat bottom',
+          paddleLength: 'Short', plasticTrimCol: '#CC2200', audiLogoCol: '#111111',
+          airbagMat: 'Smooth Leather', airbagCol: '#111111',
+        },
         vehicle_year: '2016', vehicle_model: 'S4', top_bottom_mat: 'Forged Carbon', side_mat: 'Smooth Leather',
         paddle_shifters: 'Racing Style 1', airbag_compat: true,
       },
@@ -38,6 +43,20 @@ test('prefills snapshot and legacy options, offers wheel-specific options and sa
     expect(field('Wheel family').value).toBe('B8.5');
     expect(field('Stitch color').selectedOptions[0].textContent).toBe('Red');
     expect(field('Racing paddle symbol color').selectedOptions[0].textContent).toBe('Black');
+    const labels = () => [...host.querySelectorAll('label')].map(element => element.firstChild.textContent);
+    for (const unavailable of ['Lower trim', 'Start / stop and drive select buttons', 'Wheel shape', 'Paddle length', 'Plastic trim color', 'Audi logo color']) {
+      expect(labels()).not.toContain(unavailable);
+    }
+    expect(labels()).toContain('Airbag cover color');
+    set(field('Airbag cover'), 'no');
+    expect(labels()).not.toContain('Airbag cover color');
+    set(field('Airbag cover'), 'yes');
+    set(field('Paddle shifters'), 'Magnetic');
+    expect(labels()).toContain('Paddle length');
+    expect(labels()).not.toContain('Racing paddle symbol color');
+    set(field('Paddle length'), 'Long');
+    set(field('Paddle shifters'), 'Racing Style 1');
+    expect(labels()).not.toContain('Paddle length');
     expect([...field('Paddle shifters').options].map(option => option.textContent)).toContain('Racing Style 2');
 
     set(field('Stitch color'), '__custom__');
