@@ -29,7 +29,7 @@ export function fitmentSelections(config) {
   const rows = [
     ['Wheel', fitmentWheelName(config)],
     usesSource2D(config) ? ['Wheel shape', config.bmwShape || 'Round'] : null,
-    !usesSource2D(config) && !(audi && config.wheelStyleType === 'R8') ? ['Wheel style', config.wheelStyle || 'Standard'] : null,
+    audi && config.wheelStyleType === 'R8' ? ['Wheel shape',config.wheelStyle === 'Sport' ? 'Sports Style' : 'Original'] : !usesSource2D(config) ? ['Wheel style', config.wheelStyle || 'Standard'] : null,
     audi && config.wheelStyleType === 'R8' ? ['Start / Stop & Drive Select buttons', config.startStopButtons ? config.buttonConfiguration || 'Standard configuration' : 'No'] : null,
     [audi ? 'LED display strip' : 'RPM gauge', yesNo(config.ledDisplay)],
     isBmw2010(config) ? ["12 o'clock ring", yesNo(config.bmwRing)] : config.bmwShape !== 'Yoke' ? ['Top stripe', present(config.stripeCustomColor) || stripe?.label || 'No Stripe'] : null,

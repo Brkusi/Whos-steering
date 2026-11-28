@@ -638,8 +638,7 @@ export default function Configure() {
 
       sourceWheelStyle(cfg)?.stitch !== false ? ['Stitch Color', configuredColor(cfg.stitchColor, cfg.stitchCustomColor, 'stitch')] : null,
 
-      !(cfg.brand === 'AUDI' && cfg.wheelStyleType === 'R8') &&
-      !usesSource2D(cfg)
+      cfg.brand === 'AUDI' && cfg.wheelStyleType === 'R8' ? ['Wheel shape', cfg.wheelStyle === 'Sport' ? 'Sports Style' : 'Original'] : !usesSource2D(cfg)
         ? ['Wheel Style', cfg.wheelStyle === 'Sport' ? 'Sport (Flat Bottom)' : cfg.wheelStyle]
         : null,
 
@@ -718,7 +717,7 @@ export default function Configure() {
   const referencePhoto = cfg.brand === 'BMW' && cfg.wheelStyleType === 'G-Series'
     ? { src: '/configure-g-series-lci.png', alt: 'BMW G-Series LCI steering wheel preview' }
     : isAudi && cfg.wheelStyleType === 'R8'
-      ? { src: '/models/audi-r8/front.webp', alt: 'Audi R8 steering wheel preview' }
+      ? { src: cfg.wheelStyle === 'Sport' ? '/models/audi-r8/sports-front.webp' : '/models/audi-r8/front.webp', alt: 'Audi R8 steering wheel preview' }
       : null;
   const compactReference = Boolean(referencePhoto && shortViewport && !isMobileViewport);
   const mobile3D = isMobileViewport && !shortViewport && ((isAudi && cfg.wheelStyleType === 'B9') || usesSource2D(cfg));
@@ -931,7 +930,11 @@ export default function Configure() {
             {errors.stitchColor && <div className="err-msg" style={{ marginTop: 8 }}>Please choose a stitch color.</div>}
           </Sect>}
 
-          {/* Wheel Style — hidden for R8 and F-Series */}
+          {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Wheel Shape" value={cfg.wheelStyle === 'Sport' ? 'Sports Style' : 'Original'}>
+            <div style={{display:'flex',gap:8}}>{[['Standard','Original'],['Sport','Sports Style']].map(([value,label]) =>
+              <button type="button" key={value} className={`ob${cfg.wheelStyle === value ? ' on' : ''}`} aria-pressed={cfg.wheelStyle === value} onClick={() => set('wheelStyle',value)}>{label}</button>
+            )}</div>
+          </Sect>}
           {!(isAudi && cfg.wheelStyleType === 'R8') && !usesSource2D(cfg) && (
             <Sect label="Wheel Style" value={cfg.wheelStyle}>
               <OptionRow options={['Standard', 'Sport']} selected={cfg.wheelStyle} onSelect={v => set('wheelStyle', v)} />

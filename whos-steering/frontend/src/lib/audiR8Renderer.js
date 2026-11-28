@@ -62,7 +62,7 @@ export async function drawR8(ctx,cfg) {
   const a=audiB9Configuration(cfg,resolvePreviewColor);
   const sport=cfg.paddleShifters==='Sport Style', coloredPaddle=sport||a.urus;
   const [regions,top,side,cover,led,badge,blade,magnetic,chrome,stock]=await Promise.all([
-    pixels(folder+'surfaces.png'),finish(a.top),finish(a.side),cfg.airbagCompat&&finish(a.airbag),
+    pixels(folder+(cfg.wheelStyle==='Sport'?'sports-surfaces.png':'surfaces.png')),finish(a.top),finish(a.side),cfg.airbagCompat&&finish(a.airbag),
     a.led&&pixels(folder+'display.webp'),pixels(folder+({S:'badge-s.webp',R8:'badge-r8.webp'}[a.badge]||'badge-rs.webp')),
     coloredPaddle&&loadUrusTexture(cfg.urusPaddleColor).catch(()=>null),
     a.magnetic&&image(cfg.paddleLength==='Long'?'/magnetic-long.svg':'/magnetic-short.svg'),

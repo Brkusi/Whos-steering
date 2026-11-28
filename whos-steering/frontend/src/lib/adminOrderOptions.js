@@ -56,7 +56,7 @@ export function visibleOrderFields(build, snapshot) {
   return [
     ...identity, 'wheelStyleType',
     ...(audi && build.wheelStyleType === 'R8' ? ['startStopButtons', ...(build.startStopButtons === 'yes' ? ['buttonConfiguration'] : [])] : []),
-    ...(!source && !(audi && build.wheelStyleType === 'R8') ? ['wheelStyle'] : []),
+    ...(!source ? ['wheelStyle'] : []),
     ...(source && !b85(build) ? ['bmwShape'] : []),
     ...(usesBmw2D(build) ? ['bmwLowerTrim'] : []),
     ...(!source || sourceWheelSupportsLed(build) ? ['ledDisplay'] : []),
@@ -91,7 +91,7 @@ export function adminOrderOptions(key, build) {
   switch (key) {
     case 'brand': return { ...Object.fromEntries(VEHICLE_MAKES.map(make => [make.value, make.label])), INFINITI: 'Infiniti' };
     case 'wheelStyleType': return Object.fromEntries(stylesForBrand(build.brand).map(wheel => [wheel.style, wheel.label]));
-    case 'wheelStyle': return choices(['Standard', 'Sport']);
+    case 'wheelStyle': return build.brand === 'AUDI' && build.wheelStyleType === 'R8' ? { Standard:'Original', Sport:'Sports Style' } : choices(['Standard', 'Sport']);
     case 'bmwShape': return usesSource2D(build) ? choices(sourceWheelShapes(build)) : b85(build) ? choices(['Flat bottom']) : null;
     case 'bmwLowerTrim': return usesBmw2D(build) ? choices(['Original', 'Glossy Carbon', 'Matte Carbon', 'Forged Carbon']) : null;
     case 'paddleShifters': {
