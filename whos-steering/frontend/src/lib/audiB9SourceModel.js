@@ -33,32 +33,6 @@ function disposeTree(root, additionalMaterials = []) {
   geometries.forEach(g => g.dispose()); materials.forEach(m => m.dispose()); textures.forEach(t => t.dispose());
 }
 
-// Reshape the lower Sport rim in the assembled wheel's coordinate system.
-// All Sport materials and the seam share the same deformation.
-function shapeSportRim(part) {
-  const point = new THREE.Vector3();
-  for (const mesh of part.primitives) {
-    const inverse = mesh.matrixWorld.clone().invert();
-    const geometry = mesh.geometry.clone();
-    const positions = geometry.attributes.position;
-    for (let index = 0; index < positions.count; index++) {
-      point.fromBufferAttribute(positions, index).applyMatrix4(mesh.matrixWorld);
-      const width = Math.abs(point.x - B9_TARGET.x);
-      const lower = 1 - THREE.MathUtils.smoothstep(point.y, -.09, .23);
-      const shoulder = THREE.MathUtils.smoothstep(width, .10, .23)
-        * (1 - THREE.MathUtils.smoothstep(width, .31, .48));
-      const innerLip = THREE.MathUtils.smoothstep(point.y, .012, .095);
-      point.y -= .055 * lower * shoulder * innerLip;
-      point.x = B9_TARGET.x + (point.x - B9_TARGET.x) * (1 + .055 * lower);
-      point.applyMatrix4(inverse);
-      positions.setXYZ(index, point.x, point.y, point.z);
-    }
-    geometry.computeBoundingBox();
-    geometry.computeBoundingSphere();
-    mesh.geometry = geometry;
-  }
-}
-
 export async function loadAudiB9(signal) {
   const decoder = new DRACOLoader().setDecoderPath(`${B9_ASSETS}/draco/`);
   let gltf;
@@ -86,15 +60,6 @@ export async function loadAudiB9(signal) {
     return {...part, object, primitives, originals};
   });
   const byNode = new Map(parts.map(part => [part.node, part]));
-  const originals = new Set();
-  for (const id of [14,15,16,17,18,33,34,36,37]) {
-    const part = byNode.get(id);
-    part.primitives.forEach(mesh => originals.add(mesh.geometry));
-    shapeSportRim(part);
-  }
-  root.traverse(mesh => originals.delete(mesh.geometry));
-  originals.forEach(geometry => geometry.dispose());
-
   let extras;
   try { extras = await createB9Extras(root, byNode); }
   catch(error) { disposeTree(root, [...originalMaterials, ...parts.flatMap(part => part.originals)]); throw error; }
@@ -214,25 +179,6 @@ export async function loadAudiB9(signal) {
     }));
     finish(selection.top, appearance.top, appearance.topColorSelected);
     finish(selection.side, appearance.side, appearance.sideColorSelected);
-    if (appearance.style === 'Sport') {
-      // Sport leather scatters the studio highlights while carbon retains its clear coat.
-      for (const [id, finishName] of [[selection.top, appearance.top.material], [selection.side, appearance.side.material]]) {
-        byNode.get(id).primitives.forEach(({material}) => {
-          if (finishName === 'Matte Carbon') return;
-          if (finishName.includes('Carbon')) {
-            material.roughness = .32;
-            material.envMapIntensity = .72;
-            return;
-          }
-          material.roughness = .86;
-          material.specularIntensity = .26;
-          material.sheen = 0;
-          material.metalness = 0;
-          material.clearcoat = 0;
-          material.envMapIntensity = .45;
-        });
-      }
-    }
     if (appearance.coverColorSelected) paint(selection.cover, appearance.airbag.color);
     [10,34].forEach(n => paint(n, appearance.stitchColorSelected ? appearance.stitch : '#080808'));
     [38,39].forEach(n => paint(n, appearance.coverStitchSelected ? appearance.airbagStitch : '#080808'));
