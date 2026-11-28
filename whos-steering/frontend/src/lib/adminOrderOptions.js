@@ -74,7 +74,7 @@ export function visibleOrderFields(build, snapshot) {
     'topBottomMat', ...gripColor(build.topBottomMat, 'topBottomCol', 'topBottomCarbonCol'),
     'sideMat', ...gripColor(build.sideMat, 'sideCol', 'sideCarbonCol'),
     ...(audi && !rs ? ['audiBadge'] : []),
-    ...(audi && !rs && !b85(build) ? ['plasticTrimCol', build.wheelStyleType === 'R8' ? 'completeTrim' : 'innerTrimCol'] : []),
+    ...(audi && !rs && !b85(build) ? build.wheelStyleType === 'R8' ? ['completeTrim'] : ['plasticTrimCol','innerTrimCol'] : []),
     'airbagCompat',
     ...(!bmw2010 && (airbag || rs) ? ['airbagUpgrade'] : []),
     'heated', ...(!bmw2010 ? ['laneAssist'] : []),

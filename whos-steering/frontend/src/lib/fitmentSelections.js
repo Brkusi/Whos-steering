@@ -47,7 +47,7 @@ export function fitmentSelections(config) {
     ['Side grip material', materialLabel(config.sideMat) || 'Not selected'],
     ['Side grip color', materialColor(config.sideMat, config.sideCol, config.sideCarbonCol, config.sideCustomColor) || 'Not selected'],
     audi && !isAudiRS2020(config) ? ['Lower badge', config.audiBadge || 'Not selected'] : null,
-    audi && !isAudiRS2020(config) && !b85 ? ['Plastic trim color', selectedColor(config.plasticTrimCol, config.plasticTrimCustomColor)] : null,
+    audi && !isAudiRS2020(config) && !b85 && config.wheelStyleType !== 'R8' ? ['Plastic trim color', selectedColor(config.plasticTrimCol, config.plasticTrimCustomColor)] : null,
     audi && !isAudiRS2020(config) && !b85 ? config.completeTrim && config.wheelStyleType === 'R8' ? ['Complete trim', config.completeTrim] : ['Inner trim color', config.innerTrimMatchCarbon ? 'Match top & bottom carbon' : selectedColor(config.innerTrimCol, config.innerTrimCustomColor)] : null,
     ['Airbag cover', yesNo(config.airbagCompat)],
     (config.airbagCompat || isAudiRS2020(config)) && !isBmw2010(config) ? ['Full upgraded airbag unit', yesNo(config.airbagUpgrade)] : null,

@@ -46,12 +46,11 @@ export default function ReferenceWheelPreview({src,alt,led,config}) {
     let active=true;const image=new Image();
     image.onload=async()=>{if(!active)return;const canvas=document.createElement('canvas');canvas.width=image.width;canvas.height=image.height;
       const ctx=canvas.getContext('2d');ctx.drawImage(image,0,0);
-      const photo=src.includes('audi-r8-front')?'r8':'lci';
+      const photo=src.includes('/audi-r8/')?'r8':'lci';
       if(photo==='r8'){
-        clearStockPaddles(ctx,photo);
         await drawR8(ctx,config);
       }else applyReferenceFinishes(ctx,photo,gripColor,coverColor);
-      if(led){
+      if(led && photo!=='r8'){
         const texture=createLedArtwork();
         drawLedDisplay(ctx,texture,{x:.27*image.width,y:.092*image.height,width:.46*image.width,height:.04*image.height,rise:.035*image.height});
       }

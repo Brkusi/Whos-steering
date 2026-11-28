@@ -350,7 +350,7 @@ function currentWheelOptions(config) {
     ...(source2D && !sourceWheelHasPaddles(config) && !isUniversalPaddle(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
     ...(!source2D && !paddleOptions(['Standard'],config.brand,config.wheelStyleType).includes(config.paddleShifters) ? {paddleShifters:'Standard'} : {}),
     ...(config.brand === 'AUDI' && config.wheelStyleType === 'R8'
-      ? {completeTrim:config.completeTrim || 'Classic Carbon Fiber',buttonConfiguration:config.buttonConfiguration || 'Standard configuration'}
+      ? {plasticTrimCol:null,plasticTrimCustomColor:'',innerTrimCol:null,innerTrimCustomColor:'',completeTrim:config.completeTrim || 'Classic Carbon Fiber',buttonConfiguration:config.buttonConfiguration || 'Standard configuration'}
       : {completeTrim:undefined,buttonConfiguration:undefined,startStopButtons:false}),
     innerTrimMatchCarbon:false,
     audiBadge:config.audiBadge === 'R8' && config.wheelStyleType !== 'R8' ? 'RS' : config.audiBadge,
@@ -559,7 +559,7 @@ export default function Configure() {
     }
 
     if (cfg.brand === 'AUDI' && !isAudiRS2020(cfg) && !isAudiB85(cfg)) {
-      if (!cfg.plasticTrimCol && !textValue(cfg.plasticTrimCustomColor)) {
+      if (cfg.wheelStyleType !== 'R8' && !cfg.plasticTrimCol && !textValue(cfg.plasticTrimCustomColor)) {
         e.plasticTrimColor = true;
       }
 
@@ -661,7 +661,7 @@ export default function Configure() {
       ['Side Grip Color', sideColor],
 
       cfg.brand === 'AUDI' && !isAudiRS2020(cfg) ? ['Lower Badge', cfg.audiBadge] : null,
-      cfg.brand === 'AUDI' && !isAudiRS2020(cfg) && !isAudiB85(cfg)
+      cfg.brand === 'AUDI' && !isAudiRS2020(cfg) && !isAudiB85(cfg) && cfg.wheelStyleType !== 'R8'
         ? ['Plastic Trim Color', configuredColor(cfg.plasticTrimCol, cfg.plasticTrimCustomColor)]
         : null,
       cfg.brand === 'AUDI' && !isAudiRS2020(cfg) && !isAudiB85(cfg)
@@ -718,7 +718,7 @@ export default function Configure() {
   const referencePhoto = cfg.brand === 'BMW' && cfg.wheelStyleType === 'G-Series'
     ? { src: '/configure-g-series-lci.png', alt: 'BMW G-Series LCI steering wheel preview' }
     : isAudi && cfg.wheelStyleType === 'R8'
-      ? { src: '/showroom/audi-r8-front.png', alt: 'Audi R8 steering wheel preview' }
+      ? { src: '/models/audi-r8/front.webp', alt: 'Audi R8 steering wheel preview' }
       : null;
   const compactReference = Boolean(referencePhoto && shortViewport && !isMobileViewport);
   const mobile3D = isMobileViewport && !shortViewport && ((isAudi && cfg.wheelStyleType === 'B9') || usesSource2D(cfg));
@@ -1021,11 +1021,11 @@ export default function Configure() {
               ))}
             </div>
           </Sect>
-              {!isAudiB85(cfg) && <><Sect label="Plastic Trim Color *" value={configuredColor(cfg.plasticTrimCol, cfg.plasticTrimCustomColor)}>
+              {!isAudiB85(cfg) && <>{cfg.wheelStyleType !== 'R8' && <Sect label="Plastic Trim Color *" value={configuredColor(cfg.plasticTrimCol, cfg.plasticTrimCustomColor)}>
                 <ColorGrid colors={COLORS} selected={cfg.plasticTrimCol} onSelect={v => { set('plasticTrimCol', v); set('plasticTrimCustomColor', ''); }} />
                 <CustomColorInput label="Type Any Color:" value={cfg.plasticTrimCustomColor || ''} onChange={v => { set('plasticTrimCustomColor', v); set('plasticTrimCol', null); }} />
                 {errors.plasticTrimColor && <div className="err-msg" style={{ marginTop: 8 }}>Please choose a plastic trim color.</div>}
-              </Sect>
+              </Sect>}
               {cfg.wheelStyleType === 'R8' ? <Sect label="Complete trim" value={cfg.completeTrim}><div style={{display:'flex',gap:8,flexWrap:'wrap'}}>{['Classic Carbon Fiber','Chrome'].map(finish => <button type="button" key={finish} className={`ob${cfg.completeTrim === finish ? ' on' : ''}`} aria-pressed={cfg.completeTrim === finish} onClick={() => set('completeTrim',finish)}>
                   <img alt="" src={`/models/audi-r8/trim-${finish === 'Chrome' ? 'chrome' : 'carbon'}.webp`} style={{display:'block',width:70,height:58,objectFit:'contain',margin:'0 auto 6px'}} />{finish}
                 </button>)}</div></Sect> : <Sect label="Inner Trim Color *" value={configuredColor(cfg.innerTrimCol, cfg.innerTrimCustomColor)}>

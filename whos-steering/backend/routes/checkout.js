@@ -70,7 +70,7 @@ function validateRequiredColors(cfg) {
   }
 
   if (cfg.brand === 'AUDI' && !['RS 2020+','B8.5'].includes(cfg.wheelStyleType)) {
-    if (!(cfg.plasticTrimCol || hasText(cfg.plasticTrimCustomColor))) {
+    if (cfg.wheelStyleType !== 'R8' && !(cfg.plasticTrimCol || hasText(cfg.plasticTrimCustomColor))) {
       missing.push('Plastic Trim Color');
     }
 
