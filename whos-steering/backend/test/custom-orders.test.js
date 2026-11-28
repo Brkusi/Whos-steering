@@ -22,6 +22,7 @@ function loadRoute({ pool, stripe, mail }) {
       '../db/pool': pool,
       '../middleware/auth': { adminRequired },
       '../lib/mail': mail,
+      '../lib/email-theme': require('../lib/email-theme'),
       '../lib/custom-order-payment': { recordPaidCustomOrder: async () => true },
       stripe: () => stripe,
     })[name],

@@ -123,6 +123,7 @@ app.use('/api/contact', require('./routes/contact'));
 app.use('/api/auth',     require('./routes/auth'));
 app.use('/api/products', require('./routes/products'));
 app.use('/api/checkout', require('./routes/checkout'));
+app.use('/api/orders/admin/purchase-notifications', require('./routes/purchase-notifications'));
 app.use('/api/orders',   require('./routes/orders'));
 app.use('/api/payments', require('./routes/payments'));
 app.use('/api/custom-orders', require('./routes/custom-orders'));
@@ -156,3 +157,4 @@ async function initializeSales() {
   }
 }
 initializeSales();
+require('./lib/purchase-notifications').start();

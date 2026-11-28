@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const mail = require('../lib/mail');
+const { emailHeading } = require('../lib/email-theme');
 
 const escape = value => String(value).replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const emailPattern = /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/;
@@ -18,7 +19,7 @@ router.post('/', rateLimit({ windowMs: 60 * 60 * 1000, max: 5 }), async (req, re
       to: mail.INQUIRY_ADDRESS,
       replyTo: email.trim(),
       subject: `Who's Steering inquiry${vehicle?.trim() ? ` - ${vehicle.trim().replace(/\s+/g, ' ').slice(0, 100)}` : ''}`,
-      html: `<h1>New website inquiry</h1><p><strong>Name:</strong> ${escape(name?.trim() || 'Website visitor')}</p><p><strong>Email:</strong> ${escape(email.trim())}</p><p><strong>Vehicle:</strong> ${escape(vehicle?.trim() || 'Not specified')}</p><p><strong>Message:</strong></p><p>${escape(message.trim()).replace(/\n/g, '<br>')}</p>`,
+      html: `${emailHeading('New website inquiry')}<p><strong>Name:</strong> ${escape(name?.trim() || 'Website visitor')}</p><p><strong>Email:</strong> ${escape(email.trim())}</p><p><strong>Vehicle:</strong> ${escape(vehicle?.trim() || 'Not specified')}</p><p><strong>Message:</strong></p><p>${escape(message.trim()).replace(/\n/g, '<br>')}</p>`,
     });
     return res.json({ ok: true });
   } catch (error) {

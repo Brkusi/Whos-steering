@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const mail = require('./mail');
+const { emailHeading, emailButton } = require('./email-theme');
 const site = 'https://whossteering.com';
 const mailReady = mail.mailReady;
 const recoveryReady = () => mailReady() && Boolean(process.env.SALES_POSTAL_ADDRESS?.trim());
@@ -15,7 +16,7 @@ async function send(lead, recovery = false) {
   const body = stage === 2 ? 'Reply with your vehicle year and model if you need help confirming fitment before ordering.' : 'Return to your saved selections whenever you are ready. Current pricing will be confirmed at checkout.';
   await mail.sendEmail({to:lead.email,idempotencyKey:`sales-${lead.id}-${stage}`,
     subject:subjects[stage] || subjects[3],
-    html:`<h1>${subjects[stage] || subjects[3]}</h1><p>${body}</p><p><a href="${resumeUrl(lead.id)}">Return to your wheel</a></p><p>This private link expires after 30 days. Please do not share it.</p>${recovery ? `<p>Who's Steering · ${escape(process.env.SALES_POSTAL_ADDRESS)}</p><p><a href="${site}/unsubscribe#${lead.id}">Unsubscribe from build reminders</a></p>` : ''}`});
+    html:`${emailHeading(subjects[stage] || subjects[3])}<p>${body}</p><p>${emailButton('Return to your wheel', resumeUrl(lead.id))}</p><p>This private link expires after 30 days. Please do not share it.</p>${recovery ? `<p>Who's Steering · ${escape(process.env.SALES_POSTAL_ADDRESS)}</p><p><a style="color:#e8b800;text-decoration:underline" href="${site}/unsubscribe#${lead.id}">Unsubscribe from build reminders</a></p>` : ''}`});
   return true;
 }
 async function save(email,kind,payload,consent) {
@@ -24,7 +25,7 @@ async function save(email,kind,payload,consent) {
   let emailed = false;
   if(kind==='fitment' && mailReady()) {
     try {
-      await mail.sendEmail({to:mail.INQUIRY_ADDRESS,replyTo:email.trim(),idempotencyKey:`fitment-${id}`,subject:'New steering wheel fitment inquiry',html:`<p>A customer requested fitment help for ${escape(payload.brand)} ${escape(payload.year)} ${escape(payload.model)}.</p><p>Wheel: ${escape(payload.config?.wheelStyleType || 'Not recorded')}</p><p>Full name: ${escape(payload.fullName)}</p><p>Customer email: ${escape(email)}</p><p><strong>Wheel selections and photo:</strong></p><pre>${escape(JSON.stringify(payload, null, 2))}</pre><p><a href="${site}/admin">Review this request in your admin inbox</a></p>`});
+      await mail.sendEmail({to:mail.INQUIRY_ADDRESS,replyTo:email.trim(),idempotencyKey:`fitment-${id}`,subject:'New steering wheel fitment inquiry',html:`${emailHeading('New fitment inquiry')}<p>A customer requested fitment help for ${escape(payload.brand)} ${escape(payload.year)} ${escape(payload.model)}.</p><p>Wheel: ${escape(payload.config?.wheelStyleType || 'Not recorded')}</p><p>Full name: ${escape(payload.fullName)}</p><p>Customer email: ${escape(email)}</p><p><strong>Wheel selections and photo:</strong></p><pre>${escape(JSON.stringify(payload, null, 2))}</pre>${emailButton('Review in Admin', `${site}/admin`)}`});
       emailed = true;
     }catch(e){console.error('Fitment notification failed:',e.message);}
   }

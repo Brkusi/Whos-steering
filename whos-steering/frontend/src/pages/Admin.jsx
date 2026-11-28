@@ -5,6 +5,7 @@ import { useState, useEffect, useRef } from 'react';
 import PaymentCenter from '../components/PaymentCenter';
 import CustomOrders from '../components/CustomOrders';
 import OrderDetailsEditor, { BuildUpdateEmailTest } from '../components/OrderDetailsEditor';
+import PurchaseNotifications from '../components/PurchaseNotifications';
 import { useDialog } from '../components/Experience';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
@@ -581,7 +582,7 @@ export default function AdminDashboard() {
             animationDelay: `${i * 45}ms`
           }}><span>{label}</span><strong>{value}</strong><div className="stat-line" /></article>)}</div></>}
     {section === 'overview' && <div className="dashboard-quick"><div><h2>Keep every build moving.</h2><p>Review specifications, update production, and clear fitment requests in one place.</p></div><button className="btn" onClick={() => setSection('custom-orders')}>Create custom order →</button><button className="btn-outline" onClick={() => setSection('sales')}>Sales & fitment ↗</button><button className="btn-outline" onClick={() => setSection('orders')}>Manage orders ↗</button><button className="btn-outline" onClick={() => setSection('payments')}>Payments & refunds ↗</button></div>}
-    {section === 'orders' && <BuildUpdateEmailTest />}
+    {section === 'orders' && <><PurchaseNotifications /><BuildUpdateEmailTest /></>}
     <div className="dashboard-toolbar"><label><span>Find an order</span><input className="fi" value={search} placeholder="Order number or customer email" onChange={e => {
               setSearch(e.target.value);
               setPage(1);

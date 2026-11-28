@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const pool = require('../db/pool');
 const { adminRequired } = require('../middleware/auth');
 const mail = require('../lib/mail');
+const { emailHeading, emailButton } = require('../lib/email-theme');
 const { recordPaidCustomOrder } = require('../lib/custom-order-payment');
 const stripeClient = () => require('stripe')(process.env.STRIPE_SECRET_KEY);
 const siteUrl = () => (process.env.FRONTEND_URL || 'https://whossteering.com').split(',')[0].trim().replace(/\/$/, '');
@@ -68,7 +69,7 @@ async function sendOrderEmail(order) {
       to: order.guest_email,
       subject: `Your custom order payment link · Who's Steering`,
       idempotencyKey: `custom-order-${order.order_id}-${attempt}`,
-      html: `<h1>Your custom order is ready</h1><p>${escape(order.title)}</p>${order.description ? `<p>${escape(order.description).replace(/\n/g, '<br>')}</p>` : ''}<p>Total due: <strong>$${amount} USD</strong></p><p><a href="${escape(order.checkout_url)}">Pay securely with Stripe</a></p><p>This private payment link expires ${escape(new Date(order.checkout_expires_at).toUTCString())}. If it expires, please contact Who's Steering for a new link.</p><p>Order #${escape(order.order_id.slice(0, 8).toUpperCase())}</p>`,
+      html: `${emailHeading('Your custom order is ready')}<p>${escape(order.title)}</p>${order.description ? `<p>${escape(order.description).replace(/\n/g, '<br>')}</p>` : ''}<p>Total due: <strong>$${amount} USD</strong></p><p>${emailButton('Pay securely with Stripe', order.checkout_url)}</p><p>This private payment link expires ${escape(new Date(order.checkout_expires_at).toUTCString())}. If it expires, please contact Who's Steering for a new link.</p><p>Order #${escape(order.order_id.slice(0, 8).toUpperCase())}</p>`,
     });
     await pool.query('UPDATE custom_orders SET email_sent_at=NOW() WHERE order_id=$1', [order.order_id]);
     return true;
