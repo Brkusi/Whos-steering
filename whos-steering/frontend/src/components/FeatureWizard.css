@@ -75,3 +75,16 @@
 .wheel-config-preview-media{overflow:hidden}
 .wheel-config-preview-media>.wheel3d,.wheel-config-preview-media>.fseries-preview,.wheel-config-preview-media>div{height:100%!important;min-height:0!important}
 .wheel-config-preview-media .wheel3d-stage,.wheel-config-preview-media .fseries-preview-stage{min-height:0}
+
+.wheel-config-preview-media > .reference-wheel-preview {
+  position: absolute;
+  inset: 0;
+}
+.reference-wheel-preview .preview-zoom-content {
+  padding-bottom: 28px;
+}
+@media (max-width: 979px) {
+  .reference-wheel-preview .preview-zoom-content {
+    padding-bottom: 0;
+  }
+}

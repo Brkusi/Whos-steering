@@ -325,14 +325,13 @@ function PresetPage({ preset, onClose }) {
         <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 22, color: 'var(--t)' }}>{preset.name}</div>
       </div>
 
-      <div style={{ maxWidth: 1100, margin: '0 auto', padding: '32px 24px', display: 'grid', gridTemplateColumns: window.innerWidth < 768 ? '1fr' : '1fr 1fr', gap: 48, alignItems: 'start' }}>
+      <div className="catalog-preset-layout">
 
         {/* Left — images */}
         <div>
-          <div style={{ background: '#0A0A0A', position: 'relative', overflow: 'hidden', aspectRatio: 1 }}><div className="bf-card-tag"><WheelDiscountTag readyToShip={preset.readyToShip}/></div>
+          <div className="catalog-preset-media"><div className="bf-card-tag"><WheelDiscountTag readyToShip={preset.readyToShip}/></div>
             <ZoomableImage src={preset.images[imgIdx]} alt={preset.name}
-              onError={e => e.target.style.display = 'none'}
-              buttonStyle={{ top: 12, right: 12, zIndex: 8 }} iconSize={30} />
+              imgStyle={{ objectFit: 'contain' }} iconSize={30} />
             {total > 1 && <ArrowBtn dir="left" onClick={() => setImgIdx(i => (i - 1 + total) % total)} />}
             {total > 1 && <ArrowBtn dir="right" onClick={() => setImgIdx(i => (i + 1) % total)} />}
             {total > 1 && (
@@ -345,11 +344,11 @@ function PresetPage({ preset, onClose }) {
             )}
           </div>
           {total > 1 && (
-            <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
+            <div className="catalog-preset-thumbnails">
               {preset.images.map((src, i) => (
                 <div key={i} onClick={() => setImgIdx(i)}
                   style={{ width: 72, height: 72, background: '#0A0A0A', cursor: 'pointer', overflow: 'hidden', border: `2px solid ${i === imgIdx ? 'var(--y)' : 'transparent'}`, transition: 'border-color .2s' }}>
-                  <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} onError={e => e.target.style.display = 'none'} />
+                  <img src={src} alt="" style={{ width: '100%', height: '100%', objectFit: 'contain' }} onError={e => e.target.style.display = 'none'} />
                 </div>
               ))}
             </div>

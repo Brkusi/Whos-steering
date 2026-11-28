@@ -712,7 +712,12 @@ export default function Configure() {
 
   const isAudi = cfg.brand === 'AUDI';
   const isMobileViewport = viewportWidth < 980;
-  const previewMediaMaxHeight = isMobileViewport ? 440 : 'none';
+  const referencePhoto = cfg.brand === 'BMW' && cfg.wheelStyleType === 'G-Series'
+    ? { src: '/configure-g-series-lci.png', alt: 'BMW G-Series LCI steering wheel preview' }
+    : isAudi && cfg.wheelStyleType === 'R8'
+      ? { src: '/showroom/audi-r8-front.png', alt: 'Audi R8 steering wheel preview' }
+      : null;
+  const compactReference = Boolean(referencePhoto && shortViewport && !isMobileViewport);
   const mobile3D = isMobileViewport && !shortViewport && ((isAudi && cfg.wheelStyleType === 'B9') || usesSource2D(cfg));
   // The document already contributes 140px of scroll padding.
   const mobilePreviewTop = viewportWidth < 780 ? 108 : 120;
@@ -747,42 +752,15 @@ export default function Configure() {
           flexDirection: 'column',
           alignItems: 'stretch',
           justifyContent: 'flex-start',
-          gap: isMobileViewport ? 0 : 10,
-          padding: isMobileViewport ? 0 : '14px 12px 14px',
+          gap: isMobileViewport ? 0 : compactReference ? 5 : 10,
+          padding: isMobileViewport ? 0 : compactReference ? '8px 12px' : '14px 12px',
           borderRight: isMobileViewport ? 'none' : '1px solid var(--b)', overflow: 'hidden',
           order: 1,
         }}>
-          <p style={{margin:0,padding:'8px 12px',fontSize:12,lineHeight:1.5,color:'var(--t)',flexShrink:0}}>Preview may not exactly match your finished wheel.</p>
+          <p style={{margin:0,padding:compactReference?'4px 12px':'8px 12px',fontSize:12,lineHeight:1.5,color:'var(--t)',flexShrink:0}}>Preview may not exactly match your finished wheel.</p>
           <div className="wheel-config-preview-media" style={{position:'relative',display:'flex',flexDirection:'column',flex:1,minHeight:0}}>
-          {!isAudi && cfg.wheelStyleType === 'G-Series' ? (
-            <div style={{
-              position: 'relative',
-              width: '100%',
-              maxWidth: 'none',
-              margin: 0,
-              aspectRatio: isMobileViewport ? 'auto' : 'auto',
-              height: isMobileViewport ? 'auto' : 'calc(100vh - 292px)',
-              maxHeight: isMobileViewport ? 'none' : previewMediaMaxHeight,
-              flex: isMobileViewport ? 'none' : '1 1 auto',
-              minHeight: 0,
-              overflow: isMobileViewport ? 'visible' : 'hidden',
-            }}>
-              <ReferenceWheelPreview config={cfg} led={cfg.ledDisplay}
-                src={isMobileViewport || cfg.paddleShifters === 'Magnetic' || cfg.topBottomCol || cfg.topBottomCarbonCol || cfg.airbagCompat || cfg.topBottomCustomColor ? '/configure-g-series-lci.png' : '/g-series-reference.png'}
-                alt="BMW G-Series LCI Steering Wheel customization options"
-                style={{
-                  position: isMobileViewport ? 'relative' : 'absolute',
-                  inset: isMobileViewport ? 'auto' : 0,
-                  width: '100%',
-                  height: isMobileViewport ? 'auto' : '100%',
-                  objectFit: 'contain',
-                  objectPosition: 'center',
-                  display: 'block',
-                  transform: isMobileViewport ? 'none' : 'scale(0.985)',
-                  transformOrigin: 'center',
-                }}
-              />
-            </div>
+          {referencePhoto ? (
+            <ReferenceWheelPreview {...referencePhoto} config={cfg} led={cfg.ledDisplay} />
           ) : isAudiB85(cfg) ? (
             <Suspense fallback={<div style={{ padding: 40, textAlign: 'center' }} role="status">Loading wheel preview…</div>}>
               <AudiB85Preview config={cfg} />
@@ -795,40 +773,11 @@ export default function Configure() {
             <Suspense fallback={<div style={{ padding: 40, textAlign: 'center' }} role="status">Loading 3D preview…</div>}>
               <AudiB9Preview config={cfg} />
             </Suspense>
-          ) : isAudi && cfg.wheelStyleType === 'R8' ? (
-            <div style={{
-              position: 'relative',
-              width: '100%',
-              maxWidth: 'none',
-              margin: 0,
-              aspectRatio: isMobileViewport ? 'auto' : 'auto',
-              height: isMobileViewport ? 'auto' : 'calc(100vh - 292px)',
-              maxHeight: isMobileViewport ? 'none' : previewMediaMaxHeight,
-              flex: isMobileViewport ? 'none' : '1 1 auto',
-              minHeight: 0,
-              overflow: isMobileViewport ? 'visible' : 'hidden',
-            }}>
-              <ReferenceWheelPreview config={cfg} led={cfg.ledDisplay}
-                src={isMobileViewport || ['Urus Style','Magnetic'].includes(cfg.paddleShifters) || cfg.topBottomCol || cfg.topBottomCarbonCol || cfg.airbagCompat || cfg.topBottomCustomColor ? '/showroom/audi-r8-front.png' : '/r8-reference.png'}
-                alt="Audi R8 Steering Wheel customization options"
-                style={{
-                  position: isMobileViewport ? 'relative' : 'absolute',
-                  inset: isMobileViewport ? 'auto' : 0,
-                  width: '100%',
-                  height: isMobileViewport ? 'auto' : '100%',
-                  objectFit: 'contain',
-                  objectPosition: 'center',
-                  display: 'block',
-                  transform: isMobileViewport ? 'none' : 'scale(0.985)',
-                  transformOrigin: 'center',
-                }}
-              />
-            </div>
           ) : (
             <WheelPreview config={cfg} size={Math.min(isMobileViewport ? 360 : 520, viewportWidth * (isMobileViewport ? 0.74 : 0.46))} />
           )}
           </div>
-          {!isMobileViewport && <BuildCheckoutTotal originalPrice={blackFridayActive()?regularPrice:undefined} price={price} onReview={() => validate() && setShowReview(true)} />}
+          {!isMobileViewport && <BuildCheckoutTotal compact={compactReference} originalPrice={blackFridayActive()?regularPrice:undefined} price={price} onReview={() => validate() && setShowReview(true)} />}
         </div>);
 
   if (!isConfigurableMake(compatibilityMake)) return (
@@ -856,6 +805,7 @@ export default function Configure() {
       <div className="wheel-config-layout" style={{
         display: isMobileViewport ? 'block' : 'grid',
         gridTemplateColumns: isMobileViewport ? undefined : 'minmax(0, 0.98fr) minmax(500px, 1.02fr)',
+        gridTemplateRows: !isMobileViewport && referencePhoto ? 'minmax(0, 1fr)' : undefined,
         minHeight: isMobileViewport ? 0 : 'calc(100dvh - 120px)',
         height: isMobileViewport ? 'auto' : 'calc(100dvh - 120px)',
         alignItems: isMobileViewport ? undefined : 'stretch',
