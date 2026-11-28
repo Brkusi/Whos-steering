@@ -72,26 +72,34 @@ test('order corrections require an admin and persist before notifying the correc
   const edit = {
     revision,
     contact: { guest_email: 'Corrected@Example.com' },
-    items: [{ id: itemId, config: { vehicleYear: '2020', customNotes: 'Black & gold' } }],
+    items: [{ id: itemId, config: { vehicleYear: '2020', stitchColor: '#CC2200', customNotes: 'Black & gold' } }],
   };
   assert.equal((await patch(edit, false)).status, 403);
   assert.equal(statements.length, 0);
   assert.equal((await patch({ ...edit, items: [{ id: orderId, config: {} }] }, true)).status, 400);
   assert.equal(statements.at(-1)[0], 'ROLLBACK');
   const saved = await (await patch(edit, true)).json();
-  assert.deepEqual(saved, { revision, email: 'failed' });
+  assert.equal(saved.revision, revision);
+  assert.equal(saved.email, 'failed');
+  assert.ok(saved.notificationToken);
+  assert.throws(() => jwt.verify(saved.notificationToken, process.env.JWT_SECRET));
   assert.equal(order.guest_email, 'corrected@example.com');
   assert.equal(item.config.vehicle_year, '2020');
   assert.equal(item.config.config_json.vehicleYear, '2020');
   assert.equal(item.config.config_json.customNotes, 'Black & gold');
   assert.equal((await patch(edit, true)).status, 409);
   assert.equal((await (await patch({ revision, contact: {}, items: [] }, true)).json()).email, 'unchanged');
-  const retried = await (await patch({ revision, contact: {}, items: [], retryEmail: true }, true)).json();
+  const retried = await (await patch({ revision, contact: {}, items: [], notificationToken: saved.notificationToken }, true)).json();
   assert.equal(retried.email, 'sent');
   assert.deepEqual(messages[0], messages[1]);
   assert.deepEqual(messages[1].to, ['corrected@example.com']);
   assert.equal(messages[1].subject, 'Your build has been updated');
   assert.match(messages[1].html, /2020/);
+  assert.match(messages[1].html, /What changed/);
+  assert.match(messages[1].html, /Order email updated/);
+  assert.match(messages[1].html, /Vehicle year: 2020/);
+  assert.match(messages[1].html, /Stitch color: Red/);
+  assert.doesNotMatch(messages[1].html, /#CC2200|Custom config/i);
   assert.match(messages[1].html, /Black &amp; gold/);
   assert.doesNotMatch(messages[1].html, /old@example.com/);
 

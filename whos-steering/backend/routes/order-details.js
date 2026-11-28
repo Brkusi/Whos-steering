@@ -1,4 +1,5 @@
-const { createHash } = require('node:crypto');
+const jwt = require('jsonwebtoken');
+const { createHash, createHmac } = require('node:crypto');
 const router = require('express').Router();
 const pool = require('../db/pool');
 const { adminRequired } = require('../middleware/auth');
@@ -6,16 +7,24 @@ const { sendEmail } = require('../lib/mail');
 const { buildUpdateEmail, sendBuildUpdateTest } = require('../lib/build-update-email');
 const { sanitizeText } = require('../lib/security');
 const { contact, configuration } = require('../../frontend/src/lib/orderEditFields.json');
+const { savedBuildValue, orderBuildLabel, buildValues, colorOverrides } = require('../../frontend/src/lib/orderBuildDisplay');
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const isObject = value => value && typeof value === 'object' && !Array.isArray(value);
 const invalid = message => Object.assign(new Error(message), { status: 400 });
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const requiredColumns = new Set(['vehicle_year', 'vehicle_model', 'wheel_style', 'paddle_shifters', 'top_bottom_mat', 'side_mat', 'stripe_mode']);
-const configValue = (config, key, column) => config.config_json?.[key] ?? config[column];
+const retryKey = () => createHmac('sha256', process.env.JWT_SECRET).update('order-edit-retry').digest();
+const overrideFields = Object.entries(colorOverrides);
+function customerBuildField(key, build) {
+  return overrideFields.find(([option, override]) => override === key && build[option])?.[0] ||
+    overrideFields.find(([, override]) => override === key)?.[0] || key;
+}
+
+const brands = new Set(['BMW','AUDI','INFINITI','MERCEDES','TOYOTA','PORSCHE','DODGE_SRT']);
 
 function readChanges(body) {
-  const { revision, contact: requestedContact, items, retryEmail } = body || {};
+  const { revision, contact: requestedContact, items, notificationToken } = body || {};
   if (typeof revision !== 'string' || !Number.isFinite(Date.parse(revision)) || !isObject(requestedContact) || !Array.isArray(items)) {
     throw invalid('Invalid order details.');
   }
@@ -36,6 +45,7 @@ function readChanges(body) {
       const [label, column, boolean] = configuration[key];
       if (typeof value !== (boolean ? 'boolean' : 'string')) throw invalid(`Invalid value for ${label}.`);
       const clean = boolean ? value : sanitizeText(value, key === 'customNotes' ? 1500 : 150);
+      if (key === 'brand' && !brands.has(clean)) throw invalid('Choose a supported vehicle make.');
       if (requiredColumns.has(column) && !clean && !['vehicle_year', 'vehicle_model'].includes(column)) {
         throw invalid(`${label} is required.`);
       }
@@ -50,7 +60,7 @@ function readChanges(body) {
     if (fields.item_name === '') throw invalid('Build name is required.');
     return { id: item.id, fields, config };
   });
-  return { revision, contactChanges, itemChanges, retryEmail: retryEmail === true };
+  return { revision, contactChanges, itemChanges, notificationToken };
 }
 
 // All callers construct changes from the fixed field lists above.
@@ -62,10 +72,11 @@ async function updateRow(client, table, id, changes) {
 }
 
 function emailBuild(item) {
-  const fields = item.config ? Object.entries(configuration).flatMap(([key, [label, column]]) => {
-    const value = configValue(item.config, key, column);
-    if (typeof value === 'boolean') return [[label, value ? 'Yes' : 'No']];
-    return typeof value === 'string' && value ? [[label, value]] : [];
+  const build = buildValues(item.config);
+  const fields = item.config ? Object.entries(configuration).flatMap(([key, [label]]) => {
+    if (build[colorOverrides[key]]) return [];
+    const value = orderBuildLabel(key, build[key], build);
+    return value ? [[configuration[customerBuildField(key, build)]?.[0] || label, value]] : [];
   }) : [];
   return { name: item.item_name, detail: item.item_detail, fields };
 }
@@ -94,6 +105,8 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
   let order;
   let items;
   let changed = false;
+  let changes = [];
+  let retry;
   try {
     client = await pool.connect();
     await client.query('BEGIN');
@@ -106,6 +119,14 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
     if (new Date(order.updated_at).toISOString() !== new Date(change.revision).toISOString()) {
       throw Object.assign(new Error('This order changed while you were editing. Reopen it and try again.'), { status: 409 });
     }
+    if (change.notificationToken) {
+      try {
+        retry = jwt.verify(change.notificationToken, retryKey(), { algorithms: ['HS256'] });
+        if (retry.scope !== 'build-update-retry' || retry.orderId !== order.id || retry.revision !== new Date(order.updated_at).toISOString()) throw new Error();
+      } catch {
+        throw invalid('This email retry has expired. Reopen the order before making further corrections.');
+      }
+    }
     const itemResult = await client.query(
       `SELECT oi.*, row_to_json(wc) AS config FROM order_items oi
        LEFT JOIN wheel_configurations wc ON wc.id=oi.wheel_config_id
@@ -117,7 +138,8 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
     const recipient = contactUpdates.guest_email || order.guest_email || order.account_email;
     if (!recipient || !emailPattern.test(recipient)) throw invalid('Enter a valid order email before saving.');
 
-    changed = Object.keys(contactUpdates).length > 0;
+    changes = Object.keys(contactUpdates).map(key => ({ label: contact[key] }));
+    changed = changes.length > 0;
     for (const edit of change.itemChanges) {
       const item = items.find(row => row.id === edit.id);
       if (!item) throw invalid('A build item does not belong to this order.');
@@ -127,9 +149,11 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
       const snapshot = { ...item.config?.config_json };
       const configUpdates = {};
       let snapshotChanged = false;
+      const editedOptions = {};
       for (const [key, value] of configEdits) {
         const [, column] = configuration[key];
-        if (value === (configValue(item.config, key, column) ?? '')) continue;
+        if (value === (savedBuildValue(item.config, key) ?? '')) continue;
+        editedOptions[key] = value;
         // Legacy builds still read their original column-backed configuration.
         snapshot[key] = value;
         if (Object.keys(item.config.config_json || {}).length || !column) snapshotChanged = true;
@@ -140,7 +164,6 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
           for (const [key, [, column]] of Object.entries(configuration)) {
             if (column && item.config[column] != null && !Object.hasOwn(snapshot, key)) snapshot[key] = item.config[column];
           }
-          snapshot.brand = item.config.brand;
         }
         configUpdates.config_json = snapshot;
       }
@@ -154,7 +177,20 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
       await updateRow(client, 'wheel_configurations', item.wheel_config_id, configUpdates);
       Object.assign(item, fields);
       if (item.config) Object.assign(item.config, configUpdates);
-      changed ||= Boolean(Object.keys(fields).length || Object.keys(configUpdates).length);
+      if (Object.keys(fields).length || Object.keys(configUpdates).length) {
+        changed = true;
+        const build = buildValues(item.config);
+        const updatedFields = Object.entries(editedOptions).flatMap(([key, value]) => {
+          if (build[colorOverrides[key]]) return [];
+          const field = customerBuildField(key, build);
+          if (!value && field !== key && Object.hasOwn(editedOptions, field) && editedOptions[field]) return [];
+          const display = value ? orderBuildLabel(key, value, build) : orderBuildLabel(field, field === key ? value : build[field], build);
+          return [{ label: configuration[field][0], value: display || 'Removed' }];
+        });
+        if (Object.hasOwn(fields, 'item_name')) updatedFields.unshift({ label: 'Build name', value: fields.item_name });
+        if (Object.hasOwn(fields, 'item_detail')) updatedFields.push({ label: 'Description', value: fields.item_detail || 'Removed' });
+        changes.push({ build: item.item_name, fields: updatedFields });
+      }
     }
 
     if (changed) {
@@ -177,15 +213,17 @@ router.patch('/:id/details', adminRequired, async (req, res) => {
   }
 
   const revision = new Date(order.updated_at).toISOString();
-  if (!changed && !change.retryEmail) return res.json({ revision, email: 'unchanged' });
-  const message = buildUpdateEmail({ orderNumber: order.id.slice(0, 8).toUpperCase(), builds: items.map(emailBuild) });
+  if (!changed && !retry) return res.json({ revision, email: 'unchanged' });
+  if (!changed) changes = retry.changes;
+  const message = buildUpdateEmail({ orderNumber: order.id.slice(0, 8).toUpperCase(), builds: items.map(emailBuild), changes });
   const idempotencyKey = 'build-update-' + createHash('sha256').update(`${order.id}:${revision}`).digest('hex');
   try {
     await sendEmail({ to: order.recipient, ...message, idempotencyKey });
     res.json({ revision, email: 'sent' });
   } catch (err) {
     console.error('Build update email failed:', err.message);
-    res.json({ revision, email: 'failed' });
+    const notificationToken = jwt.sign({ scope: 'build-update-retry', orderId: order.id, revision, changes }, retryKey(), { expiresIn: '1h' });
+    res.json({ revision, email: 'failed', notificationToken });
   }
 });
 

@@ -2,29 +2,37 @@ import { useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { bmwStyleLabel } from '../lib/bmwFSeriesConfiguration';
 import { VEHICLE_MAKES } from '../lib/vehicleCompatibility';
+import { stylesForBrand } from '../lib/wheelStyles';
 import fields from '../lib/orderEditFields.json';
+import { adminOrderOptions } from '../lib/adminOrderOptions';
+import { savedBuildValue, orderBuildLabel, colorOverrides } from '../lib/orderBuildDisplay';
 
 function configValue(config, key) {
-  const [, column, boolean] = fields.configuration[key];
-  const value = config.config_json?.[key] ?? config[column];
-  return boolean ? value === true ? 'yes' : value === false ? 'no' : '' : value ?? '';
+  const [, , boolean] = fields.configuration[key];
+  const value = savedBuildValue(config, key);
+  return boolean ? [true, 'true', 'yes'].includes(value) ? 'yes' : [false, 'false', 'no'].includes(value) ? 'no' : '' : value ?? '';
 }
 
 function initialValues(order) {
   return {
     contact: Object.fromEntries(Object.keys(fields.contact).map(key => [key, (key === 'guest_email' ? order.customer_email || order.guest_email : order[key]) || ''])),
-    items: (order.items || []).filter(Boolean).map(item => ({
-      id: item.id,
-      item_name: item.item_name,
-      item_detail: item.item_detail || '',
-      config: item.config && Object.fromEntries(Object.keys(fields.configuration)
-        .filter(key => {
-          const [, column] = fields.configuration[key];
-          const snapshot = item.config.config_json;
-          return Object.keys(snapshot || {}).length === 0 ? Boolean(column) : Object.hasOwn(snapshot, key) || ['vehicleYear', 'vehicleModel', 'customNotes'].includes(key);
-        })
-        .map(key => [key, configValue(item.config, key)])),
-    })),
+    items: (order.items || []).filter(Boolean).map(item => {
+      let config = null;
+      if (item.config) {
+        const snapshot = item.config.config_json || {};
+        const itemFamily = item.item_detail?.split(' · ')[1];
+        const family = savedBuildValue(item.config, 'wheelStyleType') || (itemFamily && stylesForBrand(savedBuildValue(item.config, 'brand'))
+          .find(style => style.label === itemFamily || style.style === itemFamily || bmwStyleLabel(style.style) === itemFamily)?.style);
+        config = Object.fromEntries(Object.keys(fields.configuration).flatMap(key => {
+          const value = key === 'wheelStyleType' && family ? family : configValue(item.config, key);
+          const material = savedBuildValue(item.config, key.startsWith('topBottom') ? 'topBottomMat' : 'sideMat');
+          if (!value && ['topBottomCol', 'sideCol'].includes(key) && material?.includes('Carbon')) return [];
+          if (!value && ['topBottomCarbonCol', 'sideCarbonCol'].includes(key) && !material?.includes('Carbon')) return [];
+          return Object.hasOwn(snapshot, key) || value !== '' || key === 'customNotes' ? [[key, value]] : [];
+        }));
+      }
+      return { id: item.id, item_name: item.item_name, item_detail: item.item_detail || '', config };
+    }),
   };
 }
 
@@ -38,25 +46,64 @@ function diff(values, original) {
   return Object.fromEntries(Object.entries(values).filter(([key, value]) => value !== original[key]));
 }
 
+function BuildField({ field, value, build, onChange }) {
+  const [label, , boolean] = fields.configuration[field];
+  const choices = adminOrderOptions(field, build);
+  const override = colorOverrides[field];
+  const canCustomize = choices && !['brand', 'triKey'].includes(field);
+  const [custom, setCustom] = useState(false);
+  const customValue = override ? build[override] || '' : value;
+  const isCustom = Boolean(canCustomize && (custom || override && customValue ||
+    !override && value && !Object.hasOwn(choices, value)));
+  const input = { className: 'fi', value, onChange: event => onChange({ [field]: event.target.value }) };
+
+  if (boolean) return <label>{label}<select {...input}>
+    <option value="" disabled>Not recorded</option><option value="yes">Yes</option><option value="no">No</option>
+  </select></label>;
+  if (field === 'customNotes') return <label>Build notes / Custom config<textarea {...input} maxLength={1500} /></label>;
+  if (!choices) return <label>{label}<input {...input} value={orderBuildLabel(field, value, build)} maxLength={150} /></label>;
+
+  return <div className="admin-details-option">
+    <label>{label}<select className="fi" value={isCustom ? '__custom__' : value} onChange={event => {
+      const next = event.target.value;
+      setCustom(next === '__custom__');
+      if (next === '__custom__') {
+        if (!override && Object.hasOwn(choices, value)) onChange({ [field]: '' });
+        return;
+      }
+      onChange(override ? { [field]: next, [override]: '' } : { [field]: next });
+    }}>
+      <option value="">Not recorded</option>
+      {value && !Object.hasOwn(choices, value) && !isCustom && <option value={value}>{orderBuildLabel(field, value, build)}</option>}
+      {Object.entries(choices).map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+      {canCustomize && <option value="__custom__">Custom config</option>}
+    </select></label>
+    {isCustom && <label>Enter {label.toLowerCase()}<input className="fi" maxLength={150} required
+      value={orderBuildLabel(override || field, customValue, build)}
+      onChange={event => onChange({ [override || field]: event.target.value })} /></label>}
+  </div>;
+}
+
 export default function OrderDetailsEditor({ order, onSaved, onCancel }) {
   const [original, setOriginal] = useState(() => initialValues(order));
   const [draft, setDraft] = useState(original);
   const [revision, setRevision] = useState(order.updated_at);
   const [working, setWorking] = useState(false);
-  const [emailFailed, setEmailFailed] = useState(false);
+  const [notificationToken, setNotificationToken] = useState('');
+  const emailFailed = Boolean(notificationToken);
   const [error, setError] = useState('');
 
   const changeItem = (id, update) => {
     setDraft(current => ({ ...current, items: current.items.map(item => item.id === id ? { ...item, ...update(item) } : item) }));
   };
 
-  const changeConfiguration = (id, brand, key, value) => {
+  const changeConfiguration = (id, brand, updates) => {
     changeItem(id, item => {
-      const config = { ...item.config, [key]: value };
-      const previousDescription = buildDescription(item.config, brand);
+      const config = { ...item.config, ...updates };
+      const previousDescription = buildDescription(item.config, item.config.brand || brand);
       return {
         config,
-        item_detail: previousDescription === item.item_detail ? buildDescription(config, brand) || item.item_detail : item.item_detail,
+        item_detail: previousDescription === item.item_detail ? buildDescription(config, config.brand || brand) || item.item_detail : item.item_detail,
       };
     });
   };
@@ -76,12 +123,12 @@ export default function OrderDetailsEditor({ order, onSaved, onCancel }) {
       });
       const result = await apiFetch(`/api/orders/${order.id}/details`, {
         method: 'PATCH',
-        body: JSON.stringify({ revision, contact: diff(draft.contact, original.contact), items, retryEmail: emailFailed }),
+        body: JSON.stringify({ revision, contact: diff(draft.contact, original.contact), items, notificationToken }),
       });
       if (result.email === 'failed') {
         setOriginal(draft);
         setRevision(result.revision);
-        setEmailFailed(true);
+        setNotificationToken(result.notificationToken);
         return;
       }
       onSaved(result.email);
@@ -112,19 +159,10 @@ export default function OrderDetailsEditor({ order, onSaved, onCancel }) {
           onChange={event => changeItem(item.id, () => ({ item_name: event.target.value }))} /></label>
         <label>Description<textarea className="fi" maxLength={1500} value={item.item_detail}
           onChange={event => changeItem(item.id, () => ({ item_detail: event.target.value }))} /></label>
-        {Object.entries(item.config || {}).map(([key, value]) => {
-          const [label, , boolean] = fields.configuration[key];
-          const input = {
-            className: 'fi',
-            value,
-            onChange: event => changeConfiguration(item.id, order.items.find(row => row?.id === item.id)?.config?.brand, key, event.target.value),
-          };
-          return <label key={key}>{label}
-            {boolean ? <select {...input}>
-              <option value="" disabled>Not recorded</option><option value="yes">Yes</option><option value="no">No</option>
-            </select> : key === 'customNotes' ? <textarea {...input} maxLength={1500} /> : <input {...input} maxLength={150} />}
-          </label>;
-        })}
+        {Object.entries(item.config || {}).filter(([key]) => !Object.values(colorOverrides).includes(key) ||
+          !Object.entries(colorOverrides).some(([option, custom]) => custom === key && Object.hasOwn(item.config, option)))
+          .map(([key, value]) => <BuildField key={key} field={key} value={value} build={item.config}
+            onChange={updates => changeConfiguration(item.id, order.items.find(row => row?.id === item.id)?.config?.brand, updates)} />)}
       </div>
     </fieldset>)}
     {emailFailed && <p role="alert">The corrections were saved. The email could not be sent. Retry the notification below.</p>}

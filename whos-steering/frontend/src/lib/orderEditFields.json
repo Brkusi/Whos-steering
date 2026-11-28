@@ -10,6 +10,7 @@
     "shipping_country": "Country"
   },
   "configuration": {
+    "brand": ["Vehicle make", "brand"],
     "vehicleYear": ["Vehicle year", "vehicle_year"],
     "vehicleModel": ["Vehicle model", "vehicle_model"],
     "wheelStyleType": ["Wheel family"],
@@ -61,6 +62,16 @@
     "heated": ["Heated steering", "heated", true],
     "laneAssist": ["Driver assistance", "lane_assist", true],
     "ledDisplay": ["LED display / RPM gauge", null, true],
-    "customNotes": ["Build notes"]
+    "customNotes": ["Build notes"],
+    "b85PaddleMaterial": ["Racing paddle finish"],
+    "b85PaddleCarbonCol": ["Racing paddle carbon color"],
+    "b85PaddleSymbolCol": ["Racing paddle symbol color"],
+    "infinitiLogoFinish": ["Infiniti emblem finish"],
+    "infinitiLogoCol": ["Infiniti emblem color"],
+    "compatibility": ["Vehicle compatibility"],
+    "stripeConceptLabel": ["Preset stripe"],
+    "inlay": ["Inlay"],
+    "paddleShifterSpaceInserts": ["Paddle shifter space inserts", null, true],
+    "triKey": ["Legacy stripe pattern", "tri_key"]
   }
 }

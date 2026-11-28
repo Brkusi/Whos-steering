@@ -27,7 +27,7 @@ function sanitizeRequestBody(req, res, next) {
   // Signed webhook payloads must remain byte/field-for-field equivalent to the
   // provider's message or signature verification will fail.
   if (req.originalUrl === '/api/paypal/webhook') return next();
-  const protectedKeys = new Set(['password', 'checkoutToken', 'clientSecret']);
+  const protectedKeys = new Set(['password', 'checkoutToken', 'clientSecret', 'notificationToken']);
   function walk(value, depth = 0, key = '') {
     if (depth > 8 || protectedKeys.has(key)) return value;
     if (typeof value === 'string') return sanitizeText(value, 5000);
