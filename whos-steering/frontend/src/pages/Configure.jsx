@@ -697,7 +697,7 @@ export default function Configure() {
         cfg.laneAssist ? (cfg.brand === 'BMW' ? 'Yes (+$30)' : 'Yes') : 'No'],
 
       ['Custom Notes', textValue(cfg.customNotes) || 'None'],
-      ...(regularPrice > price ? [['Original total', `$${regularPrice.toFixed(2)}`], ['Black Friday discount (10%)', `−$${(regularPrice-price).toFixed(2)}`]] : []),
+      ...(regularPrice > price ? [['Original total', `$${regularPrice.toFixed(2)}`], ['Cyber Monday discount (10%)', `−$${(regularPrice-price).toFixed(2)}`]] : []),
       ['Est. Price', `$${price.toFixed(2)}`],
     ];
 

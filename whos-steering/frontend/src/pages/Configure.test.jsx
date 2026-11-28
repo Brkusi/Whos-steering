@@ -67,7 +67,7 @@ test('build review itemizes the active sale discount',async()=>{
  const dialog=host.querySelector('[role="dialog"]');
  expect(dialog).not.toBeNull();
  expect(dialog.textContent).toContain('Original total');
- expect(dialog.textContent).toContain('Black Friday discount (10%)');
+ expect(dialog.textContent).toContain('Cyber Monday discount (10%)');
  expect(dialog.textContent).toContain('−$70.00');
  expect(dialog.textContent).toContain('$630.00');
 });
