@@ -55,12 +55,18 @@ function stockPair(ctx,finish) {
   pair(ctx,()=>{
     ctx.fillStyle='#242528';ctx.fill(blade);ctx.lineWidth=2.2;
     ctx.strokeStyle=finish==='Stealth'?'#393b3d':'#bfc1c4';ctx.stroke(blade);
+    ctx.save();ctx.translate(106,194);ctx.scale(.79,.77);ctx.translate(-106,-194);
+    ctx.fillStyle='#191b1d';ctx.fill(blade);ctx.restore();
+    ctx.strokeStyle='#111214';ctx.lineWidth=.85;
+    for(let offset=0;offset<3;offset++){
+      ctx.beginPath();ctx.moveTo(107+offset*3,181);ctx.quadraticCurveTo(101+offset*3,195,99+offset*3,212);ctx.stroke();
+    }
     ctx.fillStyle='#ddd';ctx.font='bold 8px Arial';ctx.fillText(ctx.getTransform().a>0?'−':'+',110,174);
   });
 }
 async function r8Parts(cfg) {
   const files={trim:cfg.completeTrim==='Chrome'?'trim-chrome':'trim-carbon'};
-  if(cfg.audiBadge==='R8') files.badge='badge-r8';
+  files.badge={R8:'badge-r8',S:'badge-s',RS:'badge-rs'}[cfg.audiBadge] || 'badge-rs';
   if(cfg.startStopButtons) Object.assign(files,{drive:'drive',start:'start',race:'race',exhaust:'exhaust'});
   if(cfg.paddleShifters==='Sport Style') Object.assign(files,{tip:'sport-top',tail:'sport-bottom'});
   return Object.fromEntries(await Promise.all(Object.entries(files).map(async ([key,file])=>[key,await image(folder+file+'.webp')])));
@@ -99,10 +105,6 @@ export async function drawR8(ctx,cfg) {
   if(a.stitchColorSelected)pair(ctx,()=>{ctx.strokeStyle=a.stitch;ctx.lineWidth=1;ctx.setLineDash([2,2]);ctx.stroke(new Path2D('M98 125Q92 141 76 154Q58 177 72 193 M77 257Q67 281 83 306L97 327'));ctx.setLineDash([]);});
   ctx.fillStyle='#202124';ctx.beginPath();ctx.roundRect(207,372,44,14,3);ctx.fill();
   if(parts.badge)ctx.drawImage(parts.badge,212,374,34,10);
-  else {
-    ctx.save();ctx.translate(a.badge==='S'?217:212,374);ctx.transform(1,0,-.22,1,0,0);
-    ctx.fillStyle='#bc2027';ctx.fillRect(0,0,7,9);ctx.fillStyle='#e1e3e5';ctx.font='italic bold 12px Arial';ctx.fillText(a.badge,7,9);ctx.restore();
-  }
   ctx.restore();
   ctx.save();ctx.globalCompositeOperation='destination-in';ctx.drawImage(silhouette,0,0);ctx.restore();
   ctx.save();ctx.scale(width/460,height/415);
