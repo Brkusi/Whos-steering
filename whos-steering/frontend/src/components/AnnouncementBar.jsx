@@ -13,7 +13,7 @@ const ITEMS = [
 
 export default function AnnouncementBar() {
 
-  const items=blackFridayActive() ? ['CYBER MONDAY SPECIAL · Nov 11–28 · Infiniti airbag covers from $159.99 · 10% off custom steering wheels · In-stock wheels excluded',...ITEMS] : ITEMS;
+  const items=blackFridayActive() ? ['CYBER MONDAY SPECIAL · Nov 28–Dec 2 · Infiniti airbag covers from $159.99 · 10% off custom steering wheels · In-stock wheels excluded',...ITEMS] : ITEMS;
   // CSS animation via a <style> tag — no extra dependencies
   return (
     <>

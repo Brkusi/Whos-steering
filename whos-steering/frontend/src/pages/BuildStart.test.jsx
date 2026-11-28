@@ -123,7 +123,7 @@ test('shop airbag covers sits above style heading and opens all fitments', async
   expect(container.querySelector('#compatible-make').value).toBe('INFINITI');
   expect(container.querySelectorAll('.build-airbag-option')).toHaveLength(3);
   expect(container.querySelectorAll('.build-brand-card')).toHaveLength(0);
-  expect(container.querySelector('.build-airbag-option').textContent).not.toContain('Nov 11');
+  expect(container.querySelector('.build-airbag-option').textContent).not.toContain('Nov 28');
 });
 
 test('new Audi RS families show green compatible confirmation for 2010 and 2026',async()=>{

@@ -60,7 +60,7 @@ test('removes redundant wheel controls and preserves new Urus colors',async()=>{
  }
 });
 test('build review itemizes the active sale discount',async()=>{
- jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-17T12:00:00-05:00'));
+ jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-30T12:00:00-05:00'));
  sessionStorage.setItem('ws_restore_build',JSON.stringify({brand:'BMW',wheelStyleType:'F-Series',vehicleYear:'2018',vehicleModel:'M3',photoUrl:'/test-wheel.png',topBottomMat:'Smooth Leather',topBottomCol:'#000000',sideMat:'Perforated Leather',sideCol:'#000000',stitchColor:'#000000',airbagCompat:false}));
  await mount('brand=BMW&style=F-Series&year=2018&model=M3');
  jump('review');next();
