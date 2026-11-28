@@ -25,7 +25,6 @@ async function pixels(url) {
   }).catch(error=>{maps.delete(url);throw error;}));
   return maps.get(url);
 }
-function pair(ctx,draw){draw();ctx.save();ctx.translate(460,0);ctx.scale(-1,1);draw();ctx.restore();}
 function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16));}
 const materialFiles={
   'Smooth Leather':'leather.webp','Perforated Leather':'perforated.webp',Alcantara:'alcantara.webp',
@@ -50,8 +49,8 @@ function paint(data,i,part,x,y,shade,source,hub) {
       const matte=part.material==='Matte Carbon';
       const light=shade/70;
       const reflection=matte?0:Math.max(0,shade-58)*1.65;
-      const weave=part.material==='Classic Carbon'?Math.max(-23,Math.min(58,source-shade))*.8:0;
-      data[i+c]=(8+grain*(matte?.22:.41)+part.color[c]*grain/250)*light+reflection+weave;
+      const weave=(part.material==='Classic Carbon'||matte)?Math.max(-23,Math.min(58,source-shade))*.8:0;
+      data[i+c]=(8+grain*.41+part.color[c]*grain/250)*light+reflection+weave;
     }else{
       const relief=(grain-100)*(part.material==='Perforated Leather'?.60:.16);
       const detail=hub?Math.max(-32,Math.min(24,(source-shade)*.72)):0;
@@ -59,30 +58,16 @@ function paint(data,i,part,x,y,shade,source,hub) {
     }
   }
 }
-function stockPair(ctx,finish) {
-  const blade=new Path2D('M115 157Q121 152 125 161L119 222Q110 233 87 230Q79 226 84 207Q96 170 115 157Z');
-  pair(ctx,()=>{
-    ctx.fillStyle='#242528';ctx.fill(blade);ctx.lineWidth=2.2;
-    ctx.strokeStyle=finish==='Stealth'?'#393b3d':'#bfc1c4';ctx.stroke(blade);
-    ctx.save();ctx.translate(106,194);ctx.scale(.79,.77);ctx.translate(-106,-194);
-    ctx.fillStyle='#191b1d';ctx.fill(blade);ctx.restore();
-    ctx.strokeStyle='#111214';ctx.lineWidth=.85;
-    for(let offset=0;offset<3;offset++){
-      ctx.beginPath();ctx.moveTo(107+offset*3,181);ctx.quadraticCurveTo(101+offset*3,195,99+offset*3,212);ctx.stroke();
-    }
-    ctx.fillStyle='#ddd';ctx.font='bold 8px Arial';ctx.fillText(ctx.getTransform().a>0?'−':'+',110,174);
-  });
-}
-
 export async function drawR8(ctx,cfg) {
   const a=audiB9Configuration(cfg,resolvePreviewColor);
   const sport=cfg.paddleShifters==='Sport Style', coloredPaddle=sport||a.urus;
-  const [regions,top,side,cover,led,badge,blade,magnetic,chrome]=await Promise.all([
+  const [regions,top,side,cover,led,badge,blade,magnetic,chrome,stock]=await Promise.all([
     pixels(folder+'surfaces.png'),finish(a.top),finish(a.side),cfg.airbagCompat&&finish(a.airbag),
-    a.led&&pixels(folder+'display.webp'),a.badge!=='R8'&&pixels(folder+(a.badge==='S'?'badge-s.webp':'rs-photo.webp')),
+    a.led&&pixels(folder+'display.webp'),pixels(folder+({S:'badge-s.webp',R8:'badge-r8.webp'}[a.badge]||'badge-rs.webp')),
     coloredPaddle&&loadUrusTexture(cfg.urusPaddleColor).catch(()=>null),
     a.magnetic&&image(cfg.paddleLength==='Long'?'/magnetic-long.svg':'/magnetic-short.svg'),
     cfg.completeTrim==='Chrome'&&pixels(folder+'chrome.webp'),
+    !sport&&!a.urus&&!a.magnetic&&image(folder+(cfg.paddleFinish==='Stealth'?'stock-black.webp':'stock.webp')),
   ]);
   const texture=coloredPaddle&&makeUrusTexture(cfg.urusPaddleColor,blade);
   const paddleMap=sport&&texture.getContext('2d').getImageData(0,0,texture.width,texture.height);
@@ -126,6 +111,8 @@ export async function drawR8(ctx,cfg) {
   const bc=back.getContext('2d');
   if(a.urus)drawUrusPair(bc,back,cfg.urusPaddleColor,texture,{y:.52,spread:.25});
   else if(magnetic)bc.drawImage(magnetic,0,0,920,830);
-  else {bc.scale(2,2);stockPair(bc,cfg.paddleFinish);}
+  else if(stock){
+    ctx.save();ctx.globalCompositeOperation='destination-over';ctx.drawImage(stock,203,373,590,87);ctx.restore();return;
+  }
   ctx.save();ctx.globalCompositeOperation='destination-over';ctx.drawImage(back,110,101,780,718);ctx.restore();
 }
