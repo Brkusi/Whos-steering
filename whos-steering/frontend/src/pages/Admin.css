@@ -599,3 +599,59 @@
     grid-template-columns: 1fr;
   }
 }
+
+.admin-details-editor {
+  display: grid;
+  gap: 14px;
+}
+.admin-details-editor h3,
+.admin-details-editor p {
+  margin: 0;
+}
+.admin-details-editor fieldset {
+  min-width: 0;
+  border: 1px solid var(--b);
+  padding: 14px;
+}
+.admin-details-editor legend {
+  color: var(--w);
+  font-weight: 700;
+  padding: 0 6px;
+}
+.admin-details-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 12px;
+}
+.admin-details-fields label {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  color: var(--t);
+}
+.admin-details-fields .fi {
+  width: 100%;
+}
+.admin-details-fields textarea {
+  min-height: 70px;
+  resize: vertical;
+}
+.admin-details-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.admin-build-email-test {
+  margin-bottom: 16px;
+}
+.admin-build-email-test summary {
+  cursor: pointer;
+  color: var(--y);
+}
+.admin-build-email-test form {
+  max-width: 440px;
+  margin-top: 12px;
+  padding: 14px;
+  border: 1px solid var(--b);
+}

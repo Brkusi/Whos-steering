@@ -4,6 +4,7 @@ import SalesCenter from '../components/SalesCenter';
 import { useState, useEffect, useRef } from 'react';
 import PaymentCenter from '../components/PaymentCenter';
 import CustomOrders from '../components/CustomOrders';
+import OrderDetailsEditor, { BuildUpdateEmailTest } from '../components/OrderDetailsEditor';
 import { useDialog } from '../components/Experience';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
@@ -114,17 +115,19 @@ function ConfigDetail({
 function OrderModal({
   order,
   onClose,
-  onSave
+  onSave,
+  onDetailsSaved
 }) {
   const [newStatus, setNewStatus] = useState(order.status);
   const [note, setNote] = useState('');
+  const [editingDetails, setEditingDetails] = useState(false);
   const [trackingNumber, setTrackingNumber] = useState(order.tracking_number || '');
   const [trackingCarrier, setTrackingCarrier] = useState(order.tracking_carrier || '');
   const [trackingUrl, setTrackingUrl] = useState(order.tracking_url || '');
   const [lightbox, setLightbox] = useState(null);
   const [imgError, setImgError] = useState({});
   const modalRef = useRef(null);
-  useDialog(modalRef, true, () => lightbox ? setLightbox(null) : onClose());
+  useDialog(modalRef, true, () => lightbox ? setLightbox(null) : editingDetails ? null : onClose());
   const items = (order.items || []).filter(Boolean);
   const allConfigs = items.map(i => i.config).filter(Boolean);
   const allPhotos = allConfigs.map(c => c.photo_url).filter(Boolean);
@@ -139,7 +142,7 @@ function OrderModal({
     overflowY: 'auto',
     padding: '40px 16px'
   }}>
-      <div ref={modalRef} role="dialog" aria-modal="true" aria-label="Order details" tabIndex={-1} className="admin-modal" style={{
+      <div ref={modalRef} role="dialog" aria-modal="true" aria-label={editingDetails ? "Edit client and build details" : "Order details"} tabIndex={-1} className="admin-modal" style={{
       background: 'var(--p)',
       border: '1px solid var(--b)',
       width: '100%',
@@ -170,7 +173,7 @@ function OrderModal({
               #{order.id.slice(0, 8).toUpperCase()}
             </div>
           </div>
-          <button onClick={onClose} style={{
+          <button onClick={onClose} disabled={editingDetails} aria-label="Close order" style={{
           background: 'none',
           border: 'none',
           color: 'var(--t)',
@@ -186,6 +189,8 @@ function OrderModal({
         gap: 24
       }}>
 
+          {editingDetails ? <OrderDetailsEditor order={order} onSaved={onDetailsSaved} onCancel={() => setEditingDetails(false)} /> : <>
+          <div><button className="btn-outline" onClick={() => setEditingDetails(true)}>Edit client and build details</button></div>
           {/* Customer + shipping */}
           <div className="admin-modal-summary-grid" style={{
           display: 'grid',
@@ -232,7 +237,9 @@ function OrderModal({
             }}>
                   <div>{order.shipping_name}</div>
                   <div>{order.shipping_address1}</div>
+                  {order.shipping_address2 && <div>{order.shipping_address2}</div>}
                   <div>{order.shipping_city}, {order.shipping_state} {order.shipping_zip}</div>
+                  <div>{order.shipping_country}</div>
                 </div>
               </div>}
           </div>
@@ -459,6 +466,7 @@ function OrderModal({
               <button className="btn-outline sm" onClick={onClose}>CLOSE</button>
             </div>
           </div>
+          </>}
         </div>
       </div>
 
@@ -573,6 +581,7 @@ export default function AdminDashboard() {
             animationDelay: `${i * 45}ms`
           }}><span>{label}</span><strong>{value}</strong><div className="stat-line" /></article>)}</div></>}
     {section === 'overview' && <div className="dashboard-quick"><div><h2>Keep every build moving.</h2><p>Review specifications, update production, and clear fitment requests in one place.</p></div><button className="btn" onClick={() => setSection('custom-orders')}>Create custom order →</button><button className="btn-outline" onClick={() => setSection('sales')}>Sales & fitment ↗</button><button className="btn-outline" onClick={() => setSection('orders')}>Manage orders ↗</button><button className="btn-outline" onClick={() => setSection('payments')}>Payments & refunds ↗</button></div>}
+    {section === 'orders' && <BuildUpdateEmailTest />}
     <div className="dashboard-toolbar"><label><span>Find an order</span><input className="fi" value={search} placeholder="Order number or customer email" onChange={e => {
               setSearch(e.target.value);
               setPage(1);
@@ -590,6 +599,14 @@ export default function AdminDashboard() {
             }}>Clear filters</button></div>}</div><div className="dashboard-pagination"><button className="btn-outline" disabled={page === 1 || loading} onClick={() => setPage(p => p - 1)}>Previous</button><span>Page {page}</span><button className="btn-outline" disabled={orders.length < 50 || loading} onClick={() => setPage(p => p + 1)}>Next</button></div></>}
     </main>{selected && <><OrderModal order={selected} onClose={() => {
         if (!saving) setSelected(null);
-      }} onSave={updateStatus} />{(saving || error) && <div className={`save-feedback ${error ? 'notice-error' : ''}`} role={error ? 'alert' : 'status'}>{saving ? 'Saving changes…' : error}</div>}</>}
+      }} onSave={updateStatus} onDetailsSaved={email => {
+        setSelected(null);
+        setMsg({
+          sent: 'Order details saved and the client was notified.',
+          failed: 'Order details saved. The client email failed.',
+          unchanged: 'No order details changed.',
+        }[email]);
+        setRevision(value => value + 1);
+      }} />{(saving || error) && <div className={`save-feedback ${error ? 'notice-error' : ''}`} role={error ? 'alert' : 'status'}>{saving ? 'Saving changes…' : error}</div>}</>}
   </div>;
 }

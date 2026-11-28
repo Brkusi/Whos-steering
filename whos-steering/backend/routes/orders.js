@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const pool = require('../db/pool');
+router.use(require('./order-details'));
 const { authRequired, adminRequired } = require('../middleware/auth');
 const { sanitizeText, safeHttpUrl } = require('../lib/security');
 
@@ -84,6 +85,7 @@ router.post('/track', async (req, res) => {
            WHERE sh.order_id = o.id
              AND sh.note IS NOT NULL
              AND BTRIM(sh.note) <> ''
+             AND sh.note <> 'Client or build details corrected.'
            ORDER BY sh.created_at DESC
            LIMIT 1
          ) AS latest_admin_note
@@ -245,7 +247,7 @@ router.post('/:id/cancel', authRequired, async (req, res) => {
 
     const ownsOrder =
       order.customer_id === req.user.id ||
-      order.guest_email === req.user.email;
+      (!order.customer_id && order.guest_email === req.user.email);
 
     if (!ownsOrder && !req.user.is_admin && !req.user.isAdmin) {
       await client.query('ROLLBACK');
@@ -365,7 +367,7 @@ router.post('/:id/cancel', authRequired, async (req, res) => {
 router.get('/:id', authRequired, async (req, res) => {
   try {
     const { rows } = await pool.query(
-      `SELECT o.*,
+      `SELECT o.*, COALESCE(o.guest_email, c.email) AS customer_email,
               p.stripe_payment_intent, p.stripe_charge_id, p.receipt_url, p.status AS payment_status,
               (
                 SELECT json_agg(row_to_json(item_data))
@@ -386,14 +388,15 @@ router.get('/:id', authRequired, async (req, res) => {
                 ) hist_data
               ) AS status_history
        FROM orders o
+       LEFT JOIN customers c ON c.id = o.customer_id
        LEFT JOIN payments p ON p.order_id = o.id
        WHERE o.id = $1
-       GROUP BY o.id, p.stripe_payment_intent, p.stripe_charge_id, p.receipt_url, p.status`,
+       GROUP BY o.id, c.email, p.stripe_payment_intent, p.stripe_charge_id, p.receipt_url, p.status`,
       [req.params.id]
     );
     if (!rows.length) return res.status(404).json({ error: 'Order not found' });
     const order = rows[0];
-    if (!req.user.isAdmin && !req.user.is_admin && order.customer_id !== req.user.id && order.guest_email !== req.user.email) {
+    if (!req.user.isAdmin && !req.user.is_admin && (order.customer_id ? order.customer_id !== req.user.id : order.guest_email !== req.user.email)) {
       return res.status(403).json({ error: 'Access denied' });
     }
     res.json(order);
@@ -413,12 +416,12 @@ router.get('/', adminRequired, async (req, res) => {
   const vals=[limit,(page-1)*limit];
   const conditions=[];
   if(status){vals.push(status);conditions.push('o.status = $'+vals.length);}
-  if(search){vals.push('%'+String(search).replace(/^#/,'').slice(0,150)+'%');conditions.push('(o.id::text ILIKE $'+vals.length+' OR COALESCE(c.email,o.guest_email) ILIKE $'+vals.length+')');}
+  if(search){vals.push('%'+String(search).replace(/^#/,'').slice(0,150)+'%');conditions.push('(o.id::text ILIKE $'+vals.length+' OR COALESCE(o.guest_email,c.email) ILIKE $'+vals.length+')');}
   const whereClause=conditions.length?'WHERE '+conditions.join(' AND '):'';
 
   try {
     const { rows } = await pool.query(
-      `SELECT o.*, c.email AS customer_email, c.first_name, c.last_name,
+      `SELECT o.*, COALESCE(o.guest_email, c.email) AS customer_email, c.first_name, c.last_name,
               p.stripe_payment_intent, p.status AS payment_status,
               COUNT(oi.id) AS item_count
        FROM orders o
