@@ -115,13 +115,13 @@ export async function drawR8(ctx,cfg) {
   const sportsShape=cfg.wheelStyle==='Sport';
   const shapeFolder = folder + (sportsShape ? 'sports-' : '');
   const sport=cfg.paddleShifters==='Sport Style', coloredPaddle=sport||a.urus;
-  const [regions,top,side,cover,led,badge,blade,magnetic,trim,stock]=await Promise.all([
+  const [regions,top,side,cover,led,badge,blade,magnetic,chrome,stock]=await Promise.all([
     pixels(shapeFolder+'surfaces.png'), finish(a.top, a.topColorSelected, shapeFolder),
     finish(a.side, a.sideColorSelected, shapeFolder), cfg.airbagCompat && finish(a.airbag, a.coverColorSelected, shapeFolder),
     a.led&&pixels(folder+'display.webp'),a.badge!=='R8' && pixels(folder+(a.badge==='S'?'badge-s.webp':'badge-rs.webp')),
     coloredPaddle&&loadUrusTexture(cfg.urusPaddleColor).catch(()=>null),
     a.magnetic&&image(cfg.paddleLength==='Long'?'/magnetic-long.svg':'/magnetic-short.svg'),
-    pixels(cfg.completeTrim==='Chrome' ? folder+'chrome.webp' : shapeFolder+'b9-carbon.webp'),
+    cfg.completeTrim === 'Chrome' && pixels(folder + 'chrome.webp'),
     !sport&&!a.urus&&!a.magnetic&&image(folder+(cfg.paddleFinish==='Stealth'?'stock-black.webp':'stock.webp')),
   ]);
   const texture=coloredPaddle&&makeUrusTexture(cfg.urusPaddleColor,blade);
@@ -146,8 +146,8 @@ export async function drawR8(ctx,cfg) {
     if(!d[i+3])continue;
     const id=m[i],shade=m[i+1],thread=m[i+2]/255,source=d[i],x=i/4%frame.width,y=Math.floor(i/4/frame.width);
     if(id===1 || id===2 || (id===4 && cover))paint(d,i,id===1?top:id===2?side:cover,x,y,shade,source,id===4,sportsShape && id!==4);
-    if (id===3) {
-      for (let c=0; c<3; c++) d[i+c] = trim.data[cfg.completeTrim==='Chrome' ? i+c : i];
+    if (id === 3 && chrome) {
+      for (let c = 0; c < 3; c++) d[i + c] = chrome.data[i + c];
     }
     if(id===9 && a.logoColorSelected)for(let c=0;c<3;c++)d[i+c]=logo[c]*(.12+source/123)+source*.45;
     if(thread && ((id===4&&cover)||(id===2&&a.stitchColorSelected))){
