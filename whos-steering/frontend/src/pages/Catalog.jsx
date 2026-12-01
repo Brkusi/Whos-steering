@@ -513,14 +513,15 @@ function PresetPage({ preset, onClose }) {
 }
 
 export default function Catalog() {
-  const [filter, setFilter] = useState('ALL');
+  const [params] = useSearchParams();
+  const category = params.get('category');
+  const initialFilter = category === 'digital-clusters-lighting' ? 'DIGITAL CLUSTERS & LIGHTING' : category === 'lighting' ? 'LIGHTING' : params.get('brand') || 'ALL';
+  const [filter, setFilter] = useState(initialFilter);
   const [openPreset, setOpenPreset] = useState(null);
   const nav = useNavigate();
-  const [params] = useSearchParams();
 
   useEffect(() => {
-    const brand = params.get('brand');
-    setFilter(params.get('category')==='lighting'?'LIGHTING':brand||'ALL');
+    setFilter(initialFilter);
 
     const presetId = params.get('preset');
     if (presetId) {
@@ -528,8 +529,9 @@ export default function Catalog() {
       const preset = allPresets.find(p => p.id === presetId);
       if (preset) setOpenPreset(preset);
     }
-  }, [params]);
+  }, [params, initialFilter]);
 
+  const showUpgrades = filter === 'DIGITAL CLUSTERS & LIGHTING';
   const showBMW      = filter === 'ALL' || filter === 'BMW';
   const showAUDI     = filter === 'ALL' || filter === 'AUDI';
   const showINFINITI = filter === 'ALL' || filter === 'INFINITI';
@@ -549,19 +551,19 @@ export default function Catalog() {
       </div>
 
       <div style={{ display: 'flex', gap: 10, padding: '16px 40px', borderBottom: '1px solid var(--b)', flexWrap: 'wrap' }}>
-        {['ALL','BMW','AUDI','INFINITI','LIGHTING'].map(f => (
+        {['ALL','BMW','AUDI','INFINITI','LIGHTING','DIGITAL CLUSTERS & LIGHTING'].map(f => (
           <button key={f} className={`ob${filter === f ? ' on' : ''}`} style={{ fontSize: 14, padding: '5px 16px' }} onClick={() => setFilter(f)}>{f}</button>
         ))}
       </div>
 
-      <ConfigureBanner nav={nav} />
+      {!showUpgrades && <ConfigureBanner nav={nav} />}
       <div style={{ maxWidth: 1600, margin: '0 auto', width: '100%' }}>
         <div className="catalog-grid" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(360px, 1fr))', gap: 1, background: 'var(--b)' }}>
           {showBMW      && BMW_PRESETS.map(p => <PresetCard key={p.id} preset={p} onOpen={setOpenPreset} />)}
           {showAUDI     && AUDI_PRESETS.map(p => <PresetCard key={p.id} preset={p} onOpen={setOpenPreset} />)}
           {showINFINITI && INFINITI_PRESETS.map(p => <PresetCard key={p.id} preset={p} onOpen={setOpenPreset} />)}
-          {(filter==='ALL'||filter==='LIGHTING')&&<LightingCard/>}
-          {showAUDI && <DigitalClusterCard />}
+          {(showAUDI || showUpgrades) && <DigitalClusterCard />}
+          {(filter === 'ALL' || filter === 'LIGHTING' || showUpgrades) && <LightingCard />}
         </div>
       </div>
 

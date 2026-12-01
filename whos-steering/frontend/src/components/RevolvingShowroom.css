@@ -106,3 +106,10 @@
 .orbit-wheel-label{position:relative;z-index:1}
 .orbit-plinth{transform:scaleX(var(--wheel-scale));opacity:var(--spotlight)}
 @media(max-width:750px){.orbit-wheel{padding-top:42px}}
+
+.orbit-heading-upgrades{display:inline-flex;align-items:center;justify-content:center;min-height:46px;margin-top:12px;padding:10px 20px;border:1px solid var(--gold);border-radius:2px;background:#111318;color:var(--gold);font:700 14px/1.25 Arial,sans-serif;text-decoration:none}
+.orbit-heading-upgrades:hover,.orbit-heading-upgrades:focus-visible{background:var(--gold);color:#111318}
+@media(min-width:1050px){
+ .orbit-banner .orbit-heading-upgrades{grid-column:1/-1;grid-row:4;justify-self:center;margin-top:0}
+ .orbit-banner .orbit-heading-proof{grid-row:5}
+}
