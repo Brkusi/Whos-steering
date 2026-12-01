@@ -1,3 +1,4 @@
+import {CLUSTER_OFFER} from '../lib/digitalCluster';
 import {lightingVariant,lightingQuantity} from '../lib/ambientLighting';
 import {infinitiAirbagPrice} from '../lib/infinitiAirbagConfiguration';
 import {customWheelPrice} from '../lib/blackFriday';
@@ -6,6 +7,7 @@ import { apiFetch, authToken, warmAccountService } from '../lib/api';
 
 export function currentCartItem(item) {
  const cfg=item.config||{};
+ if(cfg.productType===CLUSTER_OFFER.productType)return {...item,price:CLUSTER_OFFER.priceCents/100};
  if(cfg.productType==='ambient-lighting'){const v=lightingVariant(cfg.lightingVariant);return {...item,price:v?v.priceCents/100:0,quantity:lightingQuantity(item.quantity)};}
  if(cfg.productType==='airbag-cover')return {...item,price:infinitiAirbagPrice(cfg).total/100};
  if(!cfg.brand||cfg.productId||cfg.readyToShip)return item;

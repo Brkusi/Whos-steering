@@ -24,6 +24,7 @@ test('checkout charges 100 kits at server price, stores correct quantity and rej
   if(name==='../lib/security')return {};
   if(name==='../lib/ambient-lighting')return {lightingPriceCents,validLightingQuantities};
   if(name==='../../frontend/src/lib/ambientLightingVariants.json')return variants;
+  if(name==='../../frontend/src/lib/digitalClusterOffer.json')return require(name);
   if(name==='stripe')return ()=>({paymentIntents:{create:async args=>{intents.push(args);return {id:'mock-intent',client_secret:'mock-only',status:'requires_payment_method'};}}});
   throw new Error('Unexpected dependency '+name);
  }});
@@ -37,4 +38,15 @@ test('checkout charges 100 kits at server price, stores correct quantity and rej
  queries.length=0;intents.length=0;req.body.cartItems.push({...req.body.cartItems[0],quantity:1});
  await routes['/create-intent'](req,res);
  assert.equal(status,400);assert.match(response.error,/100/);assert.equal(queries.length,0);assert.equal(intents.length,0);
+ queries.length=0;intents.length=0;status=200;
+ req.body.cartItems=[{name:'incorrect name',price:0.01,quantity:2,config:{productType:'audi-a6-a7-c7-digital-cluster'}}];
+ await routes['/create-intent'](req,res);
+ assert.equal(status,200);
+ assert.equal(intents[0].amount,129998);
+ const clusterRow=queries.find(([sql])=>sql.includes('INSERT INTO order_items'))[1];
+ assert.equal(clusterRow[1],null);
+ assert.equal(clusterRow[2],'Audi A6/A7 Digital Instrument Cluster');
+ assert.equal(clusterRow[4],'649.99');
+ assert.equal(clusterRow[5],2);
+
 });

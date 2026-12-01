@@ -95,3 +95,11 @@
 
 .cluster-image-layer>.cluster-more-features{top:82%}
 @media(max-width:760px){.cluster-image-layer>.cluster-more-features{top:80%}}
+
+.cluster-price{display:flex;align-items:baseline;gap:12px;margin:8px 0;color:#fff}
+.cluster-price strong{font-size:30px;font-weight:800}
+.cluster-price del{color:#aaa;font-size:16px}
+.cluster-savings{color:var(--y);font-size:13px;font-weight:800;letter-spacing:.055em;margin:0 0 12px}
+.cluster-purchase-details{max-width:880px;margin:40px auto 0;padding:clamp(20px,4vw,40px);background:#161616;border:1px solid #333}
+.cluster-purchase-details p{color:#ddd;font-size:16px;line-height:1.6}
+.cluster-purchase-details h3{margin:24px 0 8px;color:var(--y)}

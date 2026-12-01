@@ -1,6 +1,6 @@
 import {LIGHTING_PATH,LIGHTING_CATEGORY,LIGHTING_NAME,LIGHTING_VARIANTS,lightingImage} from './ambientLighting';
 import {customWheelPrice,blackFridayActive} from './blackFriday';
-import {CLUSTER_PATH,CLUSTER_NAME,CLUSTER_IMAGE} from './digitalCluster';
+import {CLUSTER_PATH,CLUSTER_NAME,CLUSTER_IMAGE,CLUSTER_OFFER} from './digitalCluster';
 import {WHEEL_STYLES} from './wheelStyles';
 import {BMW_PRESETS,AUDI_PRESETS_FULL,INFINITI_PRESETS} from './data';
 export const SITE='https://whossteering.com';
@@ -62,7 +62,7 @@ export function seoForRoute(pathname,search=''){
   crumbs.push({name:'Shop Lighting',path:LIGHTING_CATEGORY});
  }else if(pathname===CLUSTER_PATH){
   title=CLUSTER_NAME+' · 2012–2018 | Who’s Steering';description='Explore the 12.3-inch Audi A6/A7 C7 Digital Instrument Cluster with four UI themes, wireless smartphone connectivity and factory integration. Join the availability waitlist.';image=CLUSTER_IMAGE;
-  schema.push({'@type':'Product',name:CLUSTER_NAME,description,image:[SITE+CLUSTER_IMAGE],sku:'audi-a6-a7-c7-digital-cluster',brand:{'@type':'Brand',name:"Who's Steering?"}});
+  schema.push({'@type':'Product',name:CLUSTER_NAME,description,image:[SITE+CLUSTER_IMAGE],sku:CLUSTER_OFFER.productType,offers:{'@type':'Offer',url:SITE+CLUSTER_PATH,price:(CLUSTER_OFFER.priceCents/100).toFixed(2),priceCurrency:'USD',availability:'https://schema.org/InStock'},brand:{'@type':'Brand',name:"Who's Steering?"}});
   crumbs.push({name:'Store',path:'/catalog'},{name:CLUSTER_NAME,path:CLUSTER_PATH});
  }else if(pathname==='/catalog'){
   const product=SHOP_PRODUCTS.find(item=>item.id===params.get('preset'));

@@ -1,17 +1,25 @@
-import {useEffect,useRef,useState} from 'react';
-import {Link,useSearchParams} from 'react-router-dom';
+import {useEffect,useState} from 'react';
+import {Link} from 'react-router-dom';
 import {apiFetch} from '../lib/api';
-import {CLUSTER_PATH,CLUSTER_IMAGE,CLUSTER_NAME,CLUSTER_PRODUCT,CLUSTER_VIEWS} from '../lib/digitalCluster';
+import {CLUSTER_PATH,CLUSTER_IMAGE,CLUSTER_NAME,CLUSTER_OFFER,CLUSTER_VIEWS} from '../lib/digitalCluster';
+import {useCart} from '../context';
 import './DigitalCluster.css';
 
 function ClusterArrow({direction='right'}){
  return <svg className="cluster-svg-arrow" aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" style={{transform:direction==='left'?'rotate(180deg)':direction==='diagonal'?'rotate(-45deg)':undefined}}><path d="M4 12h16M14 6l6 6-6 6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"/></svg>;
 }
 
+function ClusterPrice(){
+ return <div className="cluster-price">
+  <strong>${(CLUSTER_OFFER.priceCents/100).toFixed(2)}</strong>
+  <del aria-label={'Original price $'+(CLUSTER_OFFER.compareCents/100).toFixed(2)}>${(CLUSTER_OFFER.compareCents/100).toFixed(2)}</del>
+ </div>;
+}
+
 export function DigitalClusterCard(){
  return <article className="cluster-card">
-  <Link to={CLUSTER_PATH} className="cluster-card-art" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/><span className="cluster-card-status">COMING SOON</span></Link>
-  <div className="cluster-card-body"><h2><Link to={CLUSTER_PATH}>DIGITAL INSTRUMENT CLUSTER</Link></h2><p className="cluster-fitment">Audi A6 / A7 · 2012–2018 · C7</p><p>Your digital cockpit, reimagined. Explore the 12.3-inch display, wireless connectivity and factory integration.</p><div className="cluster-card-tags"><span>12.3″ IPS HD</span><span>4 UI THEMES</span><span>WIRELESS CARPLAY</span></div><Link className="btn" to={`${CLUSTER_PATH}?waitlist=1#cluster-waitlist`}>JOIN THE WAITLIST</Link><Link className="cluster-explore-link" to={CLUSTER_PATH}>EXPLORE THE SYSTEM <ClusterArrow direction="diagonal"/></Link></div>
+  <Link to={CLUSTER_PATH} className="cluster-card-art" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/><span className="cluster-card-status">OVER 20% OFF</span></Link>
+  <div className="cluster-card-body"><h2><Link to={CLUSTER_PATH}>DIGITAL INSTRUMENT CLUSTER</Link></h2><p className="cluster-fitment">Audi A6 / A7 · 2012–2018 · C7</p><p>Your digital cockpit, reimagined. Explore the 12.3-inch display, wireless connectivity and factory integration.</p><div className="cluster-card-tags"><span>12.3″ IPS HD</span><span>4 UI THEMES</span><span>WIRELESS CARPLAY</span></div><ClusterPrice/><Link className="btn" to={CLUSTER_PATH}>SHOP THE LAUNCH DEAL</Link></div>
  </article>;
 }
 
@@ -26,27 +34,31 @@ export default function DigitalCluster(){
  useEffect(()=>{CLUSTER_VIEWS.slice(1).forEach(item=>{const image=new Image();image.src=item.image;});},[]);
  useEffect(()=>{if(!active)return;const dismiss=event=>{if(!(event.target instanceof Element)||event.target.closest('.cluster-hotspot, .cluster-feature-nav, .cluster-popover'))return;setActive(null);};document.addEventListener('click',dismiss);return ()=>document.removeEventListener('click',dismiss);},[active]);
  function changeView(direction){setPreviousImage(view.image);setActive(null);setImageState('loading');setImageRetry(0);setViewIndex(index=>(index+direction+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length);}
- const [params]=useSearchParams();
- const [formOpen,setFormOpen]=useState(params.get('waitlist')==='1');
- const [form,setForm]=useState({name:'',email:'',vehicle:'',consent:false});
+ const {addItem,setCartOpen}=useCart();
  const [status,setStatus]=useState('idle');
  const [error,setError]=useState('');
- const formRef=useRef(null);
  const detail=features.find(item=>item.id===active);
- const token=typeof window!=='undefined'?window.location.hash.match(/^#unsubscribe-([a-f0-9]{64})$/)?.[1]:null;
+ const [token,setToken]=useState(null);
  const [removed,setRemoved]=useState(false);
- function update(key,value){setForm(previous=>({...previous,[key]:value}));setError('');}
- function openWaitlist(){setFormOpen(true);requestAnimationFrame(()=>{formRef.current?.scrollIntoView({behavior:window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?'auto':'smooth',block:'center'});formRef.current?.querySelector('input')?.focus({preventScroll:true});});}
- async function join(event){
-  event.preventDefault();if(status==='sending'||status==='success')return;
-  setStatus('sending');setError('');
-  try{const result=await apiFetch('/api/waitlist/subscribe',{method:'POST',body:JSON.stringify({...form,product:CLUSTER_PRODUCT})});if(result.ok!==true)throw new Error('Your signup could not be confirmed. Please try again.');setStatus('success');}
-  catch(err){setStatus('idle');setError(err.message||'Please try again. Your signup has not been confirmed.');}
+ useEffect(()=>{
+  setToken(window.location.hash.match(/^#unsubscribe-([a-f0-9]{64})$/)?.[1] || null);
+ },[]);
+ function addCluster(){
+  addItem({
+   name:CLUSTER_NAME,
+   detail:CLUSTER_OFFER.fitment,
+   price:CLUSTER_OFFER.priceCents/100,
+   config:{productType:CLUSTER_OFFER.productType},
+  });
+  setCartOpen(true);
  }
  async function unsubscribe(){setStatus('sending');setError('');try{await apiFetch('/api/waitlist/unsubscribe',{method:'POST',body:JSON.stringify({id:token})});setRemoved(true);}catch(err){setError(err.message);}finally{setStatus('idle');}}
  return <main className="cluster-page">
   <div className="cluster-breadcrumb"><Link to="/catalog">STORE</Link><span>/</span><span>AUDI DIGITAL COCKPIT</span></div>
-  <header className="cluster-header"><div><p className="cluster-eyebrow">AUDI A6 / A7 · 2012–2018 · C7 / 4G8</p><h1>YOUR COCKPIT.<br/><span>REIMAGINED.</span></h1><p className="cluster-intro">{CLUSTER_NAME}. A familiar fit. An entirely new perspective.</p></div><div className="cluster-header-cta"><span className="cluster-coming"><i/> COMING SOON</span></div></header>
+  <header className="cluster-header"><div><p className="cluster-eyebrow">AUDI A6 / A7 · 2012–2018 · C7 / 4G8</p><h1>YOUR COCKPIT.<br/><span>REIMAGINED.</span></h1><p className="cluster-intro">{CLUSTER_NAME}. A familiar fit. An entirely new perspective.</p></div><div className="cluster-header-cta"><span className="cluster-coming">LAUNCH DEAL · OVER 20% OFF</span>
+   <ClusterPrice/>
+   <p className="cluster-savings">SAVE $200 ON YOUR COCKPIT UPGRADE</p>
+   <button type="button" className="btn" onClick={addCluster}>ADD TO CART</button></div></header>
   {token&&<section className="cluster-unsubscribe"><h2>Product waitlist</h2><p role="status">{removed?'You’ve been removed from this product’s waitlist.':'Unsubscribe from Digital Instrument Cluster availability updates.'}</p>{!removed&&<button className="btn-outline" onClick={unsubscribe} disabled={status==='sending'}>UNSUBSCRIBE</button>}{error&&<p role="alert">{error}</p>}</section>}
   <section className="cluster-explorer" aria-label="Interactive instrument cluster">
    <div className="cluster-view" onKeyDown={event=>{if(event.key==='Escape')setActive(null);}}>
@@ -72,15 +84,18 @@ export default function DigitalCluster(){
    <div className="cluster-feature-nav" role="group" aria-label="System features">{features.map(item=><button key={item.id} disabled={imageState!=='ready'} aria-pressed={active===item.id} aria-controls="cluster-detail" onClick={()=>setActive(active===item.id?null:item.id)}><span className="cluster-feature-dot" aria-hidden="true"/><span><strong>{item.label}</strong><small>{item.short}</small></span><span className="cluster-feature-arrow"><ClusterArrow direction="diagonal"/></span></button>)}</div>
   </section>
   <section className="cluster-specs" aria-label="Product highlights"><div><span>01 / CLARITY</span><h2>SEE THE DIFFERENCE.</h2><p>1920 × 720 resolution, 2K visual support and an automotive Linux operating system.</p></div><div><span>02 / CONNECTION</span><h2>STAY CONNECTED.</h2><p>Wireless Apple CarPlay, Android Auto, AirPlay and HiCar. HDMI input, factory HUD and reversing camera support.</p></div><div><span>03 / INTEGRATION</span><h2>KEEP WHAT MATTERS.</h2><p>Retain your original mainboard, vehicle data, steering wheel controls, factory menus and safety alerts.</p></div></section>
-  <section id="cluster-waitlist" ref={formRef} className="cluster-waitlist"><div><p className="cluster-eyebrow">BE FIRST TO KNOW</p><h2>YOUR NEXT UPGRADE<br/>STARTS HERE.</h2><p>Join the waitlist for the Audi A6/A7 2012–2018 Digital Instrument Cluster. We’ll let you know when it’s available.</p></div><div className="cluster-form-wrap">
-   {status==='success'?<div className="cluster-success" role="status"><span>✓</span><h3>YOU’RE ON THE LIST.</h3><p>We’ve saved your interest in the Audi A6/A7 Digital Instrument Cluster. Keep an eye on your inbox for availability updates.</p></div>:formOpen?<form onSubmit={join}>
-    <label htmlFor="cluster-name">FULL NAME</label><input className="fi" id="cluster-name" autoComplete="name" maxLength={100} required value={form.name} onChange={event=>update('name',event.target.value)} disabled={status==='sending'}/>
-    <label htmlFor="cluster-email">EMAIL ADDRESS</label><input className="fi" id="cluster-email" type="email" autoComplete="email" maxLength={254} required value={form.email} onChange={event=>update('email',event.target.value)} disabled={status==='sending'}/>
-    <label htmlFor="cluster-vehicle">YOUR VEHICLE (OPTIONAL)</label><input className="fi" id="cluster-vehicle" placeholder="e.g. 2016 Audi A7" maxLength={200} value={form.vehicle} onChange={event=>update('vehicle',event.target.value)} disabled={status==='sending'}/>
-    <label className="cluster-consent"><input type="checkbox" required checked={form.consent} onChange={event=>update('consent',event.target.checked)} disabled={status==='sending'}/><span>Email me about this product’s availability. I can unsubscribe at any time. <Link to="/privacy">Privacy policy</Link></span></label>
-    {error&&<p className="cluster-error" role="alert">{error}</p>}<button className="btn" type="submit" disabled={status==='sending'}>{status==='sending'?'JOINING…':<>JOIN THE WAITLIST <ClusterArrow direction="diagonal"/></>}</button><p className="cluster-form-note">No payment required. Joining the waitlist does not place an order.</p>
-   </form>:<><button className="btn" onClick={openWaitlist}>JOIN THE WAITLIST <ClusterArrow direction="diagonal"/></button><p className="cluster-form-note">Availability updates. No payment required.</p></>}
-  </div></section>
-  {!formOpen&&status!=='success'&&!token&&<aside className="cluster-floating-waitlist" aria-label="Product availability"><div><span>AUDI A6 / A7</span><strong>DIGITAL INSTRUMENT CLUSTER</strong></div><button type="button" className="btn" onClick={openWaitlist}>JOIN THE WAITLIST <ClusterArrow/></button></aside>}
+  <section className="cluster-purchase-details" aria-labelledby="cluster-purchase-title">
+   <h2 id="cluster-purchase-title">MAKE IT YOUR AUDI.</h2>
+   <p>Match the car graphic on the display to your Audi’s exterior color. Your original vehicle functions stay intact, including steering wheel controls, factory menus and safety alerts.</p>
+   <p>If you have an aftermarket CarPlay head unit, you may be able to mirror its screen to the digital cluster via HDMI. Compatibility depends on your head unit’s HDMI output.</p>
+   <h3>INSTALLATION &amp; SETUP SUPPORT</h3>
+   <p>After purchase, we’ll email you the installation video directly. U.S. customers will also receive setup instructions by email. Our customer support team can help you directly with installation and setup.</p>
+   <h3>FUTURE UPDATES</h3>
+   <p>More updates are planned. We’ll contact you when they’re ready and send detailed, step-by-step installation instructions. Follow those instructions exactly when applying an update.</p>
+  </section>
+  {!token&&<aside className="cluster-floating-waitlist" aria-label="Launch offer">
+   <div><span>LAUNCH DEAL · OVER 20% OFF</span><strong>DIGITAL INSTRUMENT CLUSTER</strong></div>
+   <button type="button" className="btn" onClick={addCluster}>ADD TO CART · ${(CLUSTER_OFFER.priceCents/100).toFixed(2)}</button>
+  </aside>}
  </main>;
 }

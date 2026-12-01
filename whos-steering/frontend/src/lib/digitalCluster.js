@@ -1,3 +1,5 @@
+import CLUSTER_OFFER from './digitalClusterOffer.json';
+export {CLUSTER_OFFER};
 export const CLUSTER_PATH = '/products/audi-a6-a7-digital-instrument-cluster';
 export const CLUSTER_IMAGE = '/products/digital-instrument-cluster/cluster.png';
 export const CLUSTER_NAME = 'Audi A6/A7 Digital Instrument Cluster';

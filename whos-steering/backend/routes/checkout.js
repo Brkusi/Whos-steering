@@ -291,6 +291,20 @@ router.post('/create-intent', async (req, res) => {
         }
         cfg.photoUrl = verifiedPhotoUrl;
       }
+      if (cfg.productType === 'audi-a6-a7-c7-digital-cluster') {
+        const clusterOffer = require('../../frontend/src/lib/digitalClusterOffer.json');
+        const quantity = item.quantity || 1;
+        totalCents += clusterOffer.priceCents * quantity;
+        savedConfigs.push({
+          configId: null,
+          amountCents: clusterOffer.priceCents,
+          quantity,
+          name: clusterOffer.name,
+          detail: clusterOffer.fitment,
+        });
+        continue;
+      }
+
       let amountCents;
 
       if(cfg.productType==='ambient-lighting'){
