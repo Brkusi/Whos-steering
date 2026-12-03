@@ -17,9 +17,9 @@ function ClusterPrice(){
 }
 
 export function DigitalClusterCard(){
- return <article className="cluster-card">
-  <Link to={CLUSTER_PATH} className="cluster-card-art" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/><span className="cluster-card-status">OVER 20% OFF</span></Link>
-  <div className="cluster-card-body"><h2><Link to={CLUSTER_PATH}>DIGITAL INSTRUMENT CLUSTER</Link></h2><p className="cluster-fitment">Audi A6 / A7 · 2012–2018 · C7</p><p>Your digital cockpit, reimagined. Explore the 12.3-inch display, wireless connectivity and factory integration.</p><div className="cluster-card-tags"><span>12.3″ IPS HD</span><span>4 UI THEMES</span><span>WIRELESS CARPLAY</span></div><ClusterPrice/><Link className="btn" to={CLUSTER_PATH}>SHOP DIGITAL CLUSTER</Link></div>
+ return <article className="cluster-card catalog-accessory-card">
+  <Link to={CLUSTER_PATH} className="cluster-card-art catalog-accessory-media" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand catalog-accessory-label">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/><span className="cluster-card-status">OVER 20% OFF</span></Link>
+  <div className="cluster-card-body catalog-accessory-body"><h2><Link to={CLUSTER_PATH}>DIGITAL INSTRUMENT CLUSTER</Link></h2><p className="cluster-fitment catalog-accessory-meta">Audi A6 / A7 · 2012–2018 · C7</p><p>Your digital cockpit, reimagined. Explore the 12.3-inch display, wireless connectivity and factory integration.</p><div className="cluster-card-tags catalog-accessory-tags"><span>12.3″ IPS HD</span><span>4 UI THEMES</span><span>WIRELESS CARPLAY</span></div><div className="catalog-accessory-price"><ClusterPrice/></div><Link className="btn" to={CLUSTER_PATH}>VIEW DETAILS</Link></div>
  </article>;
 }
 

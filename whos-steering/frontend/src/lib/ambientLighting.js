@@ -8,3 +8,5 @@ export const lightingVariant=id=>variants.find(v=>v.id===id);
 export const lightingQuantity=value=>Math.min(LIGHTING_MAX,Math.max(1,Math.trunc(Number(value))||1));
 export const lightingImage='/products/ambient-lighting/led-transparent.png';
 export const lightingMoney=cents=>'$'+(cents/100).toFixed(2);
+
+export const LIGHTS_CLUSTERS_CATALOG = '/catalog?category=digital-clusters-lighting';

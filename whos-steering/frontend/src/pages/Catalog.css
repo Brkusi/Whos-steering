@@ -66,3 +66,97 @@
     padding: 20px 16px 32px;
   }
 }
+
+
+.catalog-grid .catalog-accessory-card {
+  display:flex;
+  flex-direction:column;
+  min-width:0;
+  background:var(--p);
+  font-family:Arial,sans-serif;
+  transition:background .2s;
+}
+.catalog-grid .catalog-accessory-card:hover {background:#242424}
+.catalog-grid .catalog-accessory-media {
+  position:relative;
+  display:grid;
+  place-items:center;
+  aspect-ratio:1;
+  padding:0;
+  overflow:hidden;
+  background:#0a0a0a;
+}
+.catalog-grid .catalog-accessory-media img {
+  display:block;
+  width:82%;
+  height:74%;
+  object-fit:contain;
+}
+.catalog-grid .catalog-accessory-media .catalog-accessory-label {
+  position:absolute;
+  inset:12px auto auto 12px;
+  padding:3px 8px;
+  background:var(--y);
+  color:#000;
+  font:700 14px Arial,sans-serif;
+  letter-spacing:1px;
+}
+.catalog-grid .catalog-accessory-body {
+  display:flex;
+  flex-direction:column;
+  flex:1;
+  gap:8px;
+  padding:18px 20px 24px;
+}
+.catalog-grid .catalog-accessory-body h2 {
+  margin:0;
+  font:italic 900 24px 'Barlow Condensed',sans-serif;
+}
+.catalog-grid .catalog-accessory-body h2 a {color:inherit;text-decoration:none}
+.catalog-grid .catalog-accessory-body h2 a:hover {color:var(--y)}
+.catalog-grid .catalog-accessory-body > p {
+  margin:0;
+  color:var(--t);
+  font:14px/1.5 Arial,sans-serif;
+}
+.catalog-grid .catalog-accessory-body .catalog-accessory-meta {
+  color:rgba(232,184,0,.78);
+  letter-spacing:1px;
+}
+.catalog-grid .catalog-accessory-tags {
+  display:flex;
+  gap:4px;
+  flex-wrap:wrap;
+  margin:4px 0;
+}
+.catalog-grid .catalog-accessory-tags span {
+  padding:2px 7px;
+  border:1px solid rgba(232,184,0,.2);
+  background:rgba(232,184,0,.08);
+  color:var(--y);
+  font-size:14px;
+  letter-spacing:1px;
+}
+.catalog-grid .catalog-accessory-price {margin-top:auto;padding-top:6px}
+.catalog-grid .catalog-accessory-price :is(.cluster-price,.lighting-card-price) {
+  margin:0;
+  padding:0;
+  color:var(--y);
+  font:900 28px/1.2 'Barlow Condensed',sans-serif;
+}
+.catalog-grid .catalog-accessory-price strong {font:inherit}
+.catalog-grid .catalog-accessory-price .lighting-card-price {font-size:28px!important}
+.catalog-grid .catalog-accessory-price .lighting-card-price span {
+  font:700 14px Arial,sans-serif;
+  text-transform:uppercase;
+}
+.catalog-grid .catalog-accessory-body .btn {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  width:100%;
+  min-height:48px;
+  margin:0;
+  clip-path:none;
+  font:700 14px Arial,sans-serif;
+}

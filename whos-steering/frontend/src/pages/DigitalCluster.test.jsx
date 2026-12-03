@@ -33,7 +33,7 @@ test('adds a cluster at the sale price and opens the cart',()=>{
 });
 test('store card and metadata show the available offer',()=>{
  mount(<DigitalClusterCard/>);
- expect(host.querySelector('.cluster-card').textContent).toContain('SHOP DIGITAL CLUSTER');
+ expect(host.querySelector('.cluster-card').textContent).toContain('VIEW DETAILS');
  expect(host.querySelector('.cluster-card strong').textContent).toBe('$649.99');
  const product=seoForRoute(CLUSTER_PATH).schema['@graph'].find(item=>item['@type']==='Product');
  expect(product.offers).toEqual(expect.objectContaining({price:'649.99',availability:'https://schema.org/InStock'}));
