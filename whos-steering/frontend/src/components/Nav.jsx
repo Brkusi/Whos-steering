@@ -19,7 +19,7 @@ export default function Nav() {
   useEffect(() => setMenuOpen(false), [location]);
   const lightsSelected = location.pathname === '/catalog' && ['digital-clusters-lighting', 'lighting'].includes(new URLSearchParams(location.search).get('category'));
   const catalogLinkClass = ({isActive}) => isActive && !lightsSelected ? 'active' : '';
-  const lightsLink = <Link to={LIGHTS_CLUSTERS_CATALOG} className={lightsSelected ? 'active' : undefined} aria-current={lightsSelected ? 'page' : undefined}>SHOP LIGHTS/CLUSTERS</Link>;
+  const lightsLink = <Link to={LIGHTS_CLUSTERS_CATALOG} className={lightsSelected ? 'active' : undefined} aria-current={lightsSelected ? 'page' : undefined}>LIGHTING/CLUSTERS</Link>;
   const links = [['/catalog', 'CATALOG'], ['/build', 'CONFIGURE'], ['/track-order', 'TRACK'], ['/contact', 'CONTACT']];
   return <>
     <AnnouncementBar />
