@@ -21,22 +21,22 @@ test('hotspots zoom to the selected part, explain options and reset with Escape'
  act(()=>buttons[1].click());expect(host.querySelector('#cluster-detail').textContent).toContain('Apple CarPlay');expect(host.querySelector('.cluster-popover')).not.toBeNull();
  act(()=>host.querySelector('.cluster-view').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1)');
 });
-test('launch offer adds a cluster at the sale price and opens the cart',()=>{
+test('adds a cluster at the regular price and opens the cart',()=>{
  mount(<DigitalCluster/>);
- expect(host.querySelector('.cluster-header').textContent).toContain('OVER 20% OFF');
- expect(host.querySelector('.cluster-header del').textContent).toBe('$849.99');
+ expect(host.querySelector('.cluster-header').textContent).toContain('$849.99');
+ expect(host.querySelector('.cluster-header del')).toBeNull();
  act(()=>host.querySelector('.cluster-header .btn').click());
  const cart=JSON.parse(host.querySelector('#cart-snapshot').textContent);
  expect(cart.cartOpen).toBe(true);
- expect(cart.total).toBe(649.99);
+ expect(cart.total).toBe(849.99);
  expect(cart.items[0].config.productType).toBe('audi-a6-a7-c7-digital-cluster');
 });
 test('store card and metadata show the available offer',()=>{
  mount(<DigitalClusterCard/>);
- expect(host.querySelector('.cluster-card').textContent).toContain('SHOP THE LAUNCH DEAL');
- expect(host.querySelector('.cluster-card strong').textContent).toBe('$649.99');
+ expect(host.querySelector('.cluster-card').textContent).toContain('SHOP DIGITAL CLUSTER');
+ expect(host.querySelector('.cluster-card strong').textContent).toBe('$849.99');
  const product=seoForRoute(CLUSTER_PATH).schema['@graph'].find(item=>item['@type']==='Product');
- expect(product.offers).toEqual(expect.objectContaining({price:'649.99',availability:'https://schema.org/InStock'}));
+ expect(product.offers).toEqual(expect.objectContaining({price:'849.99',availability:'https://schema.org/InStock'}));
 });
 
 test('Explore other features visits every supplied photo, resets zoom and uses the matching hotspots',()=>{

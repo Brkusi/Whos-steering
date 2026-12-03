@@ -59,17 +59,16 @@ test('removes redundant wheel controls and preserves new Urus colors',async()=>{
   expect([...host.querySelectorAll('button')].find(b=>b.textContent===color).getAttribute('aria-pressed')).toBe('true');
  }
 });
-test('build review itemizes the active sale discount',async()=>{
+test('build review shows regular pricing after the promotion is retired',async()=>{
  jest.spyOn(Date,'now').mockReturnValue(Date.parse('2026-11-30T12:00:00-05:00'));
  sessionStorage.setItem('ws_restore_build',JSON.stringify({brand:'BMW',wheelStyleType:'F-Series',vehicleYear:'2018',vehicleModel:'M3',photoUrl:'/test-wheel.png',topBottomMat:'Smooth Leather',topBottomCol:'#000000',sideMat:'Perforated Leather',sideCol:'#000000',stitchColor:'#000000',airbagCompat:false}));
  await mount('brand=BMW&style=F-Series&year=2018&model=M3');
  jump('review');next();
  const dialog=host.querySelector('[role="dialog"]');
  expect(dialog).not.toBeNull();
- expect(dialog.textContent).toContain('Original total');
- expect(dialog.textContent).toContain('Cyber Monday discount (10%)');
- expect(dialog.textContent).toContain('−$70.00');
- expect(dialog.textContent).toContain('$630.00');
+ expect(dialog.textContent).not.toContain('Original total');
+ expect(dialog.textContent).not.toContain('Cyber Monday');
+ expect(dialog.textContent).toContain('$700.00');
 });
 
 test('mobile keeps progress, preview and navigation in a locked configuration shell',async()=>{

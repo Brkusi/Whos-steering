@@ -325,7 +325,6 @@ router.post('/create-intent', async (req, res) => {
         throw new Error('Unrecognized cart item.');
       }
 
-      if(!['airbag-cover','ambient-lighting'].includes(cfg.productType) && !cfg.productId) amountCents = require('../lib/black-friday').customWheelPrice(amountCents,cfg);
       totalCents += amountCents * (item.quantity || 1);
 
       if(cfg.productType==='ambient-lighting'){

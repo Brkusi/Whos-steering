@@ -1,6 +1,7 @@
-import { blackFridayActive, customWheelPrice } from '../lib/blackFriday';
+import {INFINITI_AIRBAG_BASE_CENTS} from '../lib/infinitiAirbagConfiguration';
 import './BlackFriday.css';
-export function WheelDiscountTag({readyToShip=false}) { return blackFridayActive() && !readyToShip ? <span className="bf-wheel-tag">10% OFF · CYBER MONDAY</span> : null; }
-export function WheelPrice({regular,readyToShip=false}) { const price=customWheelPrice(regular,readyToShip);return <>{price!==regular && <del className="bf-original">${regular.toFixed(2)}</del>} ${price.toFixed(2)}</>; }
-export function AirbagDiscountTag() { return blackFridayActive() ? <span className="bf-wheel-tag">CYBER MONDAY SPECIAL</span> : null; }
-export function AirbagSpecial({showTag=true}) { return <div className="infiniti-sale">{blackFridayActive() && <>{showTag && <AirbagDiscountTag/>}<del aria-label="Original base price">$249.99</del></>}<strong>From $159.99</strong></div>; }
+
+export function WheelDiscountTag() { return null; }
+export function WheelPrice({regular}) { return <>${regular.toFixed(2)}</>; }
+export function AirbagDiscountTag() { return null; }
+export function AirbagSpecial() { return <div className="infiniti-sale"><strong>From ${(INFINITI_AIRBAG_BASE_CENTS/100).toFixed(2)}</strong></div>; }

@@ -15,7 +15,7 @@ test('choosing a kit updates prices, contents and charged quantity; repeated add
  expect(host.querySelector('.lighting-order').compareDocumentPosition(host.querySelector('.lighting-explorer')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
  click(host.querySelector('input[value="6-in-1"]'));
  expect(host.querySelector('.lighting-price').textContent).toContain('$49.99');
- expect(host.querySelector('.lighting-price del').textContent).toBe('$64.99');
+ expect(host.querySelector('.lighting-price del')).toBeNull();
  expect(host.querySelector('.lighting-contents img').getAttribute('src')).toContain('kit-10-transparent.png');
  change(host.querySelector('#lighting-quantity'),'101');
  expect(host.querySelector('#lighting-quantity').value).toBe('100');

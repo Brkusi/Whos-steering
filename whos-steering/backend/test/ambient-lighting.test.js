@@ -42,11 +42,11 @@ test('checkout charges 100 kits at server price, stores correct quantity and rej
  req.body.cartItems=[{name:'incorrect name',price:0.01,quantity:2,config:{productType:'audi-a6-a7-c7-digital-cluster'}}];
  await routes['/create-intent'](req,res);
  assert.equal(status,200);
- assert.equal(intents[0].amount,129998);
+ assert.equal(intents[0].amount,169998);
  const clusterRow=queries.find(([sql])=>sql.includes('INSERT INTO order_items'))[1];
  assert.equal(clusterRow[1],null);
  assert.equal(clusterRow[2],'Audi A6/A7 Digital Instrument Cluster');
- assert.equal(clusterRow[4],'649.99');
+ assert.equal(clusterRow[4],'849.99');
  assert.equal(clusterRow[5],2);
 
 });

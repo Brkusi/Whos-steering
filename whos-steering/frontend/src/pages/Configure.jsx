@@ -2,7 +2,7 @@ import UrusPaddleOptions from '../components/UrusPaddleOptions';
 import '../components/BlackFriday.css';
 import FeatureWizard from '../components/FeatureWizard';
 import StripeSwatch from '../components/StripeSwatch';
-import {customWheelPrice,blackFridayActive} from '../lib/blackFriday';
+import {customWheelPrice} from '../lib/blackFriday';
 import { BuildCheckoutTotal, BuildReviewDialog } from '../components/BuildControls';
 import { paddleOptions, paddleLabel, isUniversalPaddle, normalizePaddleDetails } from '../lib/paddleOptions';
 import LedDisplay from '../components/LedDisplay';
@@ -697,7 +697,6 @@ export default function Configure() {
         cfg.laneAssist ? (cfg.brand === 'BMW' ? 'Yes (+$30)' : 'Yes') : 'No'],
 
       ['Custom Notes', textValue(cfg.customNotes) || 'None'],
-      ...(regularPrice > price ? [['Original total', `$${regularPrice.toFixed(2)}`], ['Cyber Monday discount (10%)', `−$${(regularPrice-price).toFixed(2)}`]] : []),
       ['Est. Price', `$${price.toFixed(2)}`],
     ];
 
@@ -779,7 +778,7 @@ export default function Configure() {
             <WheelPreview config={cfg} size={Math.min(isMobileViewport ? 360 : 520, viewportWidth * (isMobileViewport ? 0.74 : 0.46))} />
           )}
           </div>
-          {!isMobileViewport && <BuildCheckoutTotal compact={compactReference} originalPrice={blackFridayActive()?regularPrice:undefined} price={price} onReview={() => validate() && setShowReview(true)} />}
+          {!isMobileViewport && <BuildCheckoutTotal compact={compactReference} price={price} onReview={() => validate() && setShowReview(true)} />}
         </div>);
 
   if (!isConfigurableMake(compatibilityMake)) return (

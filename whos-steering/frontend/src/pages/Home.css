@@ -227,3 +227,10 @@
 .showroom-paths h2 { font:700 clamp(28px,3vw,42px)/1.1 Arial,sans-serif; margin:16px 0 0; }
 .showroom-paths h3 { font:700 clamp(25px,2.5vw,34px)/1.1 Arial,sans-serif; margin:8px 0 0; }
 @media(max-width:700px) { .showroom-paths { padding:48px 20px; } .showroom-paths .section-heading { display:block; } .path-grid { grid-template-columns:1fr; } .path-card { min-height:350px; padding:26px; } }
+
+.ws-home .orbit-banner::before {
+  background: linear-gradient(110deg, #152b22e8, #080b0dda 58%, #351d21e8);
+}
+.ws-home .orbit-banner {
+  border-bottom: 1px solid #80534a;
+}
