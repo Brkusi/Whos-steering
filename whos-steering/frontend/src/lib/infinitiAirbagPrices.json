@@ -1,5 +1,5 @@
 {
-  "baseCents": 24999,
-  "ledUpgradeCents": 7999,
-  "ledDiscountCents": 9000
+  "baseCents": 15999,
+  "regularBaseCents": 24999,
+  "ledUpgradeCents": 7999
 }

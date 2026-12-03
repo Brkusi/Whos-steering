@@ -17,6 +17,6 @@ test('mixed checkout charges regular custom wheel, stock wheel and airbag prices
  const airbag={productType:'airbag-cover',airbagProductId:'infiniti-g37',brand:'INFINITI',vehicleModel:'G37',vehicleYear:'',airbagMat:'Alcantara',infinitiLogoFinish:'Regular Color',airbagCol:'#111111',airbagStitchColor:'#ffffff',infinitiLogoCol:'#111111'};
  const req={headers:{},body:{cartItems:[custom,stock,airbag].map(config=>({config,price:.01,quantity:1,name:'Test'})),customer:{email:'test@example.com'}}};
  const res={code:200,status(n){this.code=n;return this;},json(v){this.body=v;return this;}};
- await routes['/create-intent'](req,res);assert.equal(res.code,200);assert.equal(res.body.subtotal,'1199.97');assert.equal(charged[0].amount,119997);
- assert.deepEqual(stored.map(args=>args.at(-2)),['549.99','399.99','249.99']);
+ await routes['/create-intent'](req,res);assert.equal(res.code,200);assert.equal(res.body.subtotal,'1109.97');assert.equal(charged[0].amount,110997);
+ assert.deepEqual(stored.map(args=>args.at(-2)),['549.99','399.99','159.99']);
 });

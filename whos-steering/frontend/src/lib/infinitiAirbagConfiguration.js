@@ -17,11 +17,11 @@ export const INFINITI_CHROME_COLORS = [{n:'Chrome',h:'#C0C0C0'}];
 export const INFINITI_LED_COLORS = [{n:'Blue / Purple / Pink',h:'#A020F0'}];
 export const INFINITI_AIRBAG_BASE_CENTS = prices.baseCents;
 export const infinitiEmblemExtraCents = finish => finish === 'LED' ? prices.ledUpgradeCents : ['Classic Carbon', 'Honeycomb Carbon', 'Forged Carbon', 'Carbon color'].includes(finish) ? 1999 : 0;
-export const INFINITI_LED_REGULAR_CENTS = prices.baseCents + prices.ledUpgradeCents;
-export const INFINITI_LED_SALE_CENTS = INFINITI_LED_REGULAR_CENTS - prices.ledDiscountCents;
+export const INFINITI_LED_REGULAR_CENTS = prices.regularBaseCents + prices.ledUpgradeCents;
+export const INFINITI_LED_SALE_CENTS = prices.baseCents + prices.ledUpgradeCents;
 export const infinitiAirbagPrice = config => {
  const finish = normalizeInfinitiAirbag(config).infinitiLogoFinish;
- const base = prices.baseCents - (finish === 'LED' ? prices.ledDiscountCents : 0);
+ const base = prices.baseCents;
  const emblem = infinitiEmblemExtraCents(finish);
  return {base,emblem,total:base+emblem};
 };
