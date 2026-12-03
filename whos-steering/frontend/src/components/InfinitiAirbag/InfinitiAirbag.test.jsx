@@ -6,7 +6,8 @@ test('LED selection shows wiring notice; other finishes do not', () => {
   expect(html).toContain('RGB LED colors are controlled via Bluetooth.');
   expect(html).toContain('The LED emblem must be wired properly upon installation.');
   expect(html).not.toContain('illumination, as shown.');
-  expect(html).toContain('+$79.99');
+  expect(html).toContain('Sale $239.98 total');
+  expect(html).toContain('$329.98');
   expect(html).not.toContain('aria-label="Infiniti logo color:');
   const regular = renderToStaticMarkup(<InfinitiAirbagOptions config={{infinitiLogoFinish:'Regular Color'}} onChange={()=>{}} />);
   expect(regular).not.toContain('must be wired properly');

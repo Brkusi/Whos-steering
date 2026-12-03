@@ -1,7 +1,7 @@
 import FeatureWizard from '../FeatureWizard';
 import { useEffect, useRef, useState } from 'react';
 import { COLORS, STITCH_COLORS } from '../../lib/data';
-import { INFINITI_LOGO_FINISHES, infinitiEmblemExtraCents, airbagMoney, infinitiLogoPalette, normalizeInfinitiAirbag, infinitiAirbagSummary, infinitiAirbagProduct, INFINITI_LED_NOTICE } from '../../lib/infinitiAirbagConfiguration';
+import { INFINITI_LOGO_FINISHES, INFINITI_LED_REGULAR_CENTS, INFINITI_LED_SALE_CENTS, infinitiEmblemExtraCents, airbagMoney, infinitiLogoPalette, normalizeInfinitiAirbag, infinitiAirbagSummary, infinitiAirbagProduct, INFINITI_LED_NOTICE } from '../../lib/infinitiAirbagConfiguration';
 import { renderInfinitiAirbag, drawInfinitiLedFrame } from '../../lib/infinitiAirbagRenderer';
 import './style.css';
 import {AirbagSpecial} from '../BlackFriday';
@@ -61,9 +61,9 @@ export function InfinitiAirbagOptions({ config, onChange, guided=false, onFinish
     <Swatches label="Airbag color" colors={COLORS} value={cfg.airbagCol} onChange={airbagCol => change({ airbagCol })} />
     <Swatches label="Airbag stitch color" colors={STITCH_COLORS} value={cfg.airbagStitchColor} onChange={airbagStitchColor => change({ airbagStitchColor })} />
     <div data-feature="Emblem Finish"><fieldset className="infiniti-options"><legend>Emblem Finish</legend><div className="infiniti-segments">
-      {INFINITI_LOGO_FINISHES.map(finish => <button type="button" key={finish} className={`ob${cfg.infinitiLogoFinish === finish ? ' on' : ''}`} aria-pressed={cfg.infinitiLogoFinish === finish} onClick={() => change({ infinitiLogoFinish: finish, infinitiLogoCol: infinitiLogoPalette(finish)[0].h })}>{finish}<small>{infinitiEmblemExtraCents(finish) ? `+${airbagMoney(infinitiEmblemExtraCents(finish))}` : 'Included'}</small></button>)}
+      {INFINITI_LOGO_FINISHES.map(finish => <button type="button" key={finish} className={`ob${cfg.infinitiLogoFinish === finish ? ' on' : ''}`} aria-pressed={cfg.infinitiLogoFinish === finish} onClick={() => change({ infinitiLogoFinish: finish, infinitiLogoCol: infinitiLogoPalette(finish)[0].h })}>{finish}<small>{finish === 'LED' ? `Sale ${airbagMoney(INFINITI_LED_SALE_CENTS)} total` : infinitiEmblemExtraCents(finish) ? `+${airbagMoney(infinitiEmblemExtraCents(finish))}` : 'Included'}</small></button>)}
     </div></fieldset>
-    {cfg.infinitiLogoFinish === 'LED' && <div className="infiniti-led-notice" role="note"><strong>Bluetooth RGB LED</strong><p>{INFINITI_LED_NOTICE}</p></div>}
+    {cfg.infinitiLogoFinish === 'LED' && <div className="infiniti-led-notice" role="note"><strong>Bluetooth RGB LED · {airbagMoney(INFINITI_LED_SALE_CENTS)}</strong> <del aria-label="Regular LED cover price">{airbagMoney(INFINITI_LED_REGULAR_CENTS)}</del><p>{INFINITI_LED_NOTICE}</p></div>}
     {cfg.infinitiLogoFinish === 'Classic' && <p className="infiniti-led-notice">Chrome Infiniti emblem</p>}
     </div>
     {!['LED','Classic'].includes(cfg.infinitiLogoFinish) && <Swatches label="Infiniti logo color" colors={infinitiLogoPalette(cfg.infinitiLogoFinish)} value={cfg.infinitiLogoCol} onChange={infinitiLogoCol => change({ infinitiLogoCol })} />}

@@ -1,3 +1,4 @@
+import prices from './infinitiAirbagPrices.json';
 import { COLORS, STITCH_COLORS, CLASSIC_CARBON_COLORS, FORGED_CARBON_COLORS, HONEYCOMB_CARBON_COLORS } from './data';
 
 export const INFINITI_AIRBAG_PRODUCTS = {
@@ -14,9 +15,16 @@ export const INFINITI_AIRBAG_DEFAULTS = {
 export const INFINITI_LOGO_FINISHES = ['Classic', 'Classic Carbon', 'Honeycomb Carbon', 'Forged Carbon', 'Regular Color', 'Carbon color', 'LED'];
 export const INFINITI_CHROME_COLORS = [{n:'Chrome',h:'#C0C0C0'}];
 export const INFINITI_LED_COLORS = [{n:'Blue / Purple / Pink',h:'#A020F0'}];
-export const INFINITI_AIRBAG_BASE_CENTS = 24999;
-export const infinitiEmblemExtraCents = finish => finish === 'LED' ? 7999 : ['Classic Carbon', 'Honeycomb Carbon', 'Forged Carbon', 'Carbon color'].includes(finish) ? 1999 : 0;
-export const infinitiAirbagPrice = config => { const base = INFINITI_AIRBAG_BASE_CENTS, emblem = infinitiEmblemExtraCents(normalizeInfinitiAirbag(config).infinitiLogoFinish); return {base,emblem,total:base+emblem}; };
+export const INFINITI_AIRBAG_BASE_CENTS = prices.baseCents;
+export const infinitiEmblemExtraCents = finish => finish === 'LED' ? prices.ledUpgradeCents : ['Classic Carbon', 'Honeycomb Carbon', 'Forged Carbon', 'Carbon color'].includes(finish) ? 1999 : 0;
+export const INFINITI_LED_REGULAR_CENTS = prices.baseCents + prices.ledUpgradeCents;
+export const INFINITI_LED_SALE_CENTS = INFINITI_LED_REGULAR_CENTS - prices.ledDiscountCents;
+export const infinitiAirbagPrice = config => {
+ const finish = normalizeInfinitiAirbag(config).infinitiLogoFinish;
+ const base = prices.baseCents - (finish === 'LED' ? prices.ledDiscountCents : 0);
+ const emblem = infinitiEmblemExtraCents(finish);
+ return {base,emblem,total:base+emblem};
+};
 export const airbagMoney = cents => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD'}).format(cents/100);
 export const infinitiLogoPalette = finish => finish === 'Honeycomb Carbon' ? HONEYCOMB_CARBON_COLORS : finish === 'Classic' ? INFINITI_CHROME_COLORS : finish === 'LED' ? INFINITI_LED_COLORS : finish === 'Forged Carbon' ? FORGED_CARBON_COLORS : ['Regular Color', 'Carbon color'].includes(finish) ? COLORS : CLASSIC_CARBON_COLORS;
 export function normalizeInfinitiAirbag(config = {}) {

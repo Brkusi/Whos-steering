@@ -12,12 +12,13 @@ function ClusterArrow({direction='right'}){
 function ClusterPrice(){
  return <div className="cluster-price">
   <strong>${(CLUSTER_OFFER.priceCents/100).toFixed(2)}</strong>
+  <del aria-label={'Original price $'+(CLUSTER_OFFER.compareCents/100).toFixed(2)}>${(CLUSTER_OFFER.compareCents/100).toFixed(2)}</del>
  </div>;
 }
 
 export function DigitalClusterCard(){
  return <article className="cluster-card">
-  <Link to={CLUSTER_PATH} className="cluster-card-art" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/></Link>
+  <Link to={CLUSTER_PATH} className="cluster-card-art" aria-label={`Explore ${CLUSTER_NAME}`}><span className="cluster-card-brand">AUDI</span><img src={CLUSTER_IMAGE} alt={CLUSTER_NAME} loading="lazy"/><span className="cluster-card-status">OVER 20% OFF</span></Link>
   <div className="cluster-card-body"><h2><Link to={CLUSTER_PATH}>DIGITAL INSTRUMENT CLUSTER</Link></h2><p className="cluster-fitment">Audi A6 / A7 · 2012–2018 · C7</p><p>Your digital cockpit, reimagined. Explore the 12.3-inch display, wireless connectivity and factory integration.</p><div className="cluster-card-tags"><span>12.3″ IPS HD</span><span>4 UI THEMES</span><span>WIRELESS CARPLAY</span></div><ClusterPrice/><Link className="btn" to={CLUSTER_PATH}>SHOP DIGITAL CLUSTER</Link></div>
  </article>;
 }
@@ -72,7 +73,9 @@ export default function DigitalCluster(){
  return <main className="cluster-page">
   <div className="cluster-breadcrumb"><Link to="/catalog">STORE</Link><span>/</span><span>AUDI DIGITAL COCKPIT</span></div>
   <header className="cluster-header"><div><p className="cluster-eyebrow">AUDI A6 / A7 · 2012–2018 · C7 / 4G8</p><h1>YOUR COCKPIT.<br/><span>REIMAGINED.</span></h1><p className="cluster-intro">{CLUSTER_NAME}. A familiar fit. An entirely new perspective.</p></div><div className="cluster-header-cta">
+   <span className="cluster-coming">LAUNCH DEAL · OVER 20% OFF</span>
    <ClusterPrice/>
+   <p className="cluster-savings">SAVE $200 ON YOUR COCKPIT UPGRADE</p>
    <button type="button" className="btn" onClick={addCluster}>ADD TO CART</button></div></header>
   {token&&<section className="cluster-unsubscribe"><h2>Product waitlist</h2><p role="status">{removed?'You’ve been removed from this product’s waitlist.':'Unsubscribe from Digital Instrument Cluster availability updates.'}</p>{!removed&&<button className="btn-outline" onClick={unsubscribe} disabled={status==='sending'}>UNSUBSCRIBE</button>}{error&&<p role="alert">{error}</p>}</section>}
   <div className="cluster-view-picker">

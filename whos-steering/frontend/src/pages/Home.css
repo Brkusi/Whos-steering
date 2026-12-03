@@ -234,3 +234,43 @@
 .ws-home .orbit-banner {
   border-bottom: 1px solid #80534a;
 }
+
+.christmas-lights {
+  position:absolute;
+  inset:0 0 auto;
+  height:17px;
+  display:flex;
+  justify-content:space-around;
+  align-items:flex-start;
+  pointer-events:none;
+}
+.christmas-lights::before {
+  content:"";
+  position:absolute;
+  inset:2px 0 auto;
+  border-top:1px solid #526c58;
+}
+.christmas-lights span {
+  --bulb:#f7c96f;
+  position:relative;
+  width:6px;
+  height:9px;
+  margin-top:4px;
+  border-radius:3px 3px 48% 48%;
+  background:var(--bulb);
+  box-shadow:0 0 9px var(--bulb);
+  animation:christmas-twinkle 5s ease-in-out infinite alternate;
+}
+.christmas-lights span::before {
+  content:"";
+  position:absolute;
+  inset:-2px 0 auto;
+  height:3px;
+  border-radius:1px;
+  background:#556557;
+}
+.christmas-lights span:nth-child(3n + 1) { --bulb:#f78378;animation-delay:-1.8s }
+.christmas-lights span:nth-child(3n + 2) { --bulb:#8ed9aa;animation-delay:-3.5s }
+@keyframes christmas-twinkle { from { opacity:.55 } to { opacity:1 } }
+@media (max-width:600px) { .christmas-lights span:nth-child(even) { display:none } }
+@media (prefers-reduced-motion:reduce) { .christmas-lights span { animation:none } }
