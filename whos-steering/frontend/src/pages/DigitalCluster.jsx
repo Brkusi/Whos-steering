@@ -33,7 +33,7 @@ export default function DigitalCluster(){
  const features=view.features;
  useEffect(()=>{CLUSTER_VIEWS.slice(1).forEach(item=>{const image=new Image();image.src=item.image;});},[]);
  useEffect(()=>{if(!active)return;const dismiss=event=>{if(!(event.target instanceof Element)||event.target.closest('.cluster-hotspot, .cluster-feature-nav, .cluster-popover'))return;setActive(null);};document.addEventListener('click',dismiss);return ()=>document.removeEventListener('click',dismiss);},[active]);
- function changeView(direction){setPreviousImage(view.image);setActive(null);setImageState('loading');setImageRetry(0);setViewIndex(index=>(index+direction+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length);}
+ function changeView(direction){if(imageState==='ready')setPreviousImage(view.image);setActive(null);setImageState('loading');setImageRetry(0);setViewIndex(index=>(index+direction+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length);}
  const {addItem,setCartOpen}=useCart();
  const [status,setStatus]=useState('idle');
  const [error,setError]=useState('');
@@ -65,7 +65,15 @@ export default function DigitalCluster(){
     <div className="cluster-view-label"><span>EXPLORE THE SYSTEM</span><span className="cluster-view-name" role="status">{view.label} · {viewIndex+1} / {CLUSTER_VIEWS.length}</span></div>
     <div className={`cluster-viewport${detail?' is-focused':''}`} aria-busy={imageState==='loading'}>
      <div className="cluster-image-layer" style={{transform:detail?`translate(${(50-detail.x)*detail.scale}%, ${(50-detail.y)*detail.scale}%) scale(${detail.scale})`:'translate(0%, 0%) scale(1)'}}>
-      {imageState==='loading'&&previousImage&&<img className="cluster-previous-image" src={previousImage} alt="" aria-hidden="true" draggable="false"/>}
+      {imageState!=='error'&&previousImage&&<img
+       key={view.id}
+       className={`cluster-previous-image${imageState==='ready'?' is-fading':''}`}
+       src={previousImage}
+       alt=""
+       aria-hidden="true"
+       draggable="false"
+       onAnimationEnd={()=>setPreviousImage(null)}
+      />}
       <img key={`${view.id}-${imageRetry}`} className="cluster-view-image" style={{visibility:imageState==='loading'?'hidden':'visible'}} src={view.image+(imageRetry?`?retry=${imageRetry}`:'')} alt={view.alt} draggable="false" fetchpriority="high" onLoad={()=>setImageState('ready')} onError={()=>setImageState('error')}/>
       {features.map(item=><button key={item.id} type="button" disabled={imageState!=='ready'} className={`cluster-hotspot${active===item.id?' selected':''}`} style={{left:`${item.x}%`,top:`${item.y}%`}} aria-label={`Explore ${item.label}`} aria-pressed={active===item.id} aria-controls="cluster-detail" onClick={()=>setActive(active===item.id?null:item.id)}><span aria-hidden="true"/></button>)}
     {!detail&&<div className="cluster-more-features" role="group" aria-label="Explore other cluster views"><button className="cluster-previous" onClick={()=>changeView(-1)} aria-label="Previous features"><ClusterArrow direction="left"/></button><button className="cluster-next" onClick={()=>changeView(1)}>MORE FEATURES <ClusterArrow/></button></div>}

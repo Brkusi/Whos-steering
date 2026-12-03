@@ -60,7 +60,7 @@ test('overview navigation sits beneath the unit, disappears during insights, and
  act(()=>host.querySelector('.cluster-popover p').click());expect(host.querySelector('.cluster-popover')).not.toBeNull();
  act(()=>host.querySelector('.cluster-specs').click());expect(host.querySelector('.cluster-popover')).toBeNull();expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1)');expect(host.querySelector('.cluster-next')).not.toBeNull();
  const previous=host.querySelector('.cluster-view-image').getAttribute('src');act(()=>host.querySelector('.cluster-next').click());expect(host.textContent).not.toContain('Loading features');expect(host.querySelector('.cluster-previous-image').getAttribute('src')).toBe(previous);expect(host.querySelector('.cluster-view-image').style.visibility).toBe('hidden');
- act(()=>host.querySelector('.cluster-view-image').dispatchEvent(new Event('load')));expect(host.querySelector('.cluster-previous-image')).toBeNull();expect(host.querySelector('.cluster-view-image').style.visibility).toBe('visible');
+ act(()=>host.querySelector('.cluster-view-image').dispatchEvent(new Event('load')));expect(host.querySelector('.cluster-previous-image').classList.contains('is-fading')).toBe(true);act(()=>host.querySelector('.cluster-previous-image').dispatchEvent(new Event('animationend',{bubbles:true})));expect(host.querySelector('.cluster-previous-image')).toBeNull();expect(host.querySelector('.cluster-view-image').style.visibility).toBe('visible');
 });
 
 test('the bottom-corner arrow cycles insights and keeps the overview button hidden',()=>{
