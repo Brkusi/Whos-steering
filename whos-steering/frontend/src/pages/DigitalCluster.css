@@ -109,3 +109,9 @@
 @media(prefers-reduced-motion:reduce){
  .cluster-previous-image.is-fading{animation-duration:1ms}
 }
+
+.cluster-view-picker{max-width:880px;margin:0 auto 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.cluster-view-picker label{font-weight:700}
+.cluster-view-picker select{width:min(100%,360px);min-height:44px}
+.cluster-demo-note{max-width:880px;margin:12px auto;color:#b4b4b4;font-size:13px}
+@media(max-width:480px){.cluster-view-picker{align-items:stretch;flex-direction:column}.cluster-view-picker select{width:100%}}

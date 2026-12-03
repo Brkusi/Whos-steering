@@ -41,7 +41,7 @@ test('store card and metadata show the available offer',()=>{
 
 test('Explore other features visits every supplied photo, resets zoom and uses the matching hotspots',()=>{
  mount(<DigitalCluster/>);const image=()=>host.querySelector('.cluster-view-image');
- expect(CLUSTER_VIEWS).toHaveLength(8);expect(new Set(CLUSTER_VIEWS.map(view=>view.source)).size).toBe(8);
+ expect(CLUSTER_VIEWS).toHaveLength(40);expect(new Set(CLUSTER_VIEWS.map(view=>view.source)).size).toBe(40);
  act(()=>host.querySelector('.cluster-hotspot').click());expect(host.querySelector('.cluster-popover')).not.toBeNull();expect(host.querySelector('.cluster-next')).toBeNull();act(()=>host.querySelector('h1').click());
  for(let index=1;index<CLUSTER_VIEWS.length;index++){
   act(()=>host.querySelector('.cluster-next').click());expect(host.querySelector('.cluster-popover')).toBeNull();expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1)');expect(image().getAttribute('src')).toBe(CLUSTER_VIEWS[index].image);expect(host.querySelector('.cluster-view-name').textContent).toContain(CLUSTER_VIEWS[index].label);expect(host.querySelector('.cluster-hotspot').disabled).toBe(true);

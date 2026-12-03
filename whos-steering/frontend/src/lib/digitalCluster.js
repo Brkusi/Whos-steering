@@ -1,3 +1,4 @@
+import {clusterPhotoGroups} from './clusterPhotoViews';
 import CLUSTER_OFFER from './digitalClusterOffer.json';
 export {CLUSTER_OFFER};
 export const CLUSTER_PATH = '/products/audi-a6-a7-digital-instrument-cluster';
@@ -13,7 +14,7 @@ export const CLUSTER_FEATURES = [
 const feature = (id,label,short,x,y,title,description,options,detail,scale=2.25) => ({id,label,short,x,y,title,description,options,detail,scale});
 const layoutMenu = feature('layout-menu','Layout selection','Explore the display styles',29,39,'A cockpit to suit your drive.','The on-screen menu lets you explore different gauge presentations. This photograph shows the cluster’s layout-selection menu.',['Sport','Classic','Map','Tech'],'The product offers four digital UI themes, with different gauge presentations shown across these photos.');
 const vehicleGraphic = feature('vehicle-graphic','Vehicle display','Factory data at a glance',68,42,'Keep your Audi in view.','The vehicle graphic sits alongside your driving information, giving the digital cockpit a familiar focal point.',['Vehicle display','Original vehicle information','Factory safety alerts'],'The cluster retains the original factory mainboard, vehicle data and diagnostic history.');
-export const CLUSTER_VIEWS = [
+const originalViews = [
  {id:'overview',label:'Twin-dial overview',image:CLUSTER_IMAGE,alt:'Audi digital instrument cluster with twin circular gauges and center media display',source:'5164134872.jpg',features:CLUSTER_FEATURES},
  {id:'media',label:'Media & controls',image:'/products/digital-instrument-cluster/media.png',alt:'Audi digital cluster photograph showing the Media screen between twin gauges',source:'5164130935.jpg',features:[
   feature('media-screen','Media display','Music in the center display',49,43,'Your music, in view.','The center Media screen keeps playback information between the gauges. Wireless phone integration brings music and voice assistants into the cockpit.',['Apple CarPlay','Android Auto','AirPlay','HiCar'],'Original steering wheel controls remain supported.',2.55),
@@ -51,3 +52,13 @@ export const CLUSTER_VIEWS = [
   feature('factory-fit','OEM integration','Original mainboard retained',71,43,'An upgrade that fits your Audi.','The system retains the factory motherboard and original vehicle information while fitting the original dashboard mounting points.',['Original mainboard','Diagnostic history','Factory mounting points'],'Plug-and-play installation requires no modification to the dashboard structure or wiring harnesses.')
  ]},
 ];
+
+
+const photoViews = clusterPhotoGroups.flatMap(group => group.views);
+const replacementIds = new Set(photoViews.map(view => view.id));
+
+export const CLUSTER_VIEW_GROUPS = [
+ {label:'System overview', views:originalViews.filter(view => !replacementIds.has(view.id))},
+ ...clusterPhotoGroups,
+];
+export const CLUSTER_VIEWS = CLUSTER_VIEW_GROUPS.flatMap(group => group.views);

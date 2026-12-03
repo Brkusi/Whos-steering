@@ -1,0 +1,60 @@
+const photoGroups = [
+ ['Gauge layouts', [
+  [6744,'Outlined center dial','The digital speed and gear sit inside an outlined tachometer, with fuel consumption on the left.',50,49],
+  [6745,'Angled dial with fuel data','The angled tachometer leaves the fuel consumption graph visible next to your speed and gear.',49,48],
+  [6746,'Vertical tracks with fuel data','Two vertical tracks frame the central speed and gear readouts.',50,48],
+  [6747,'Twin dials with digital readouts','Gear and speed are shown inside the two circular gauges.',70,46],
+  [6748,'Twin dials with needles','Needles present RPM and speed with the trip and fuel indicators below.',70,49],
+  [6770,'Twin dials with vehicle status','The vehicle graphic sits between the tachometer and the speedometer.',50,48],
+  [6776,'Layout selection','Browse the available gauge layouts directly from the cluster menu.',51,47],
+  [6777,'Angled dial overview','An angled RPM scale sits above the digital speed and gear indicators.',49,47],
+  [6778,'Angled dial close-up','A closer look at the angled tachometer, speed and gear readouts.',51,47],
+  [6779,'Movement layout','The Movement layout places a single round tachometer around the speed readout.',50,47,'single-dial'],
+  [6780,'Tracks layout','Vertical RPM tracks frame the gear and speed readouts while the layout menu stays visible.',50,49,'tracks'],
+  [6781,'Numbers layout','Horizontal scales put RPM and speed on either side of the vehicle graphic.',70,48,'minimal'],
+ ]],
+ ['Trip and fuel', [
+  [6749,'Short-term memory with angled dial','View the current trip’s driving data from the left panel.',24,44],
+  [6750,'Short-term memory','The trip view brings average consumption, average speed, elapsed time and distance together.',25,45],
+  [6751,'Long-term memory','Review accumulated driving averages, elapsed time and distance.',25,45],
+  [6752,'After refueling','See average fuel economy, average speed, elapsed time and distance since refueling.',24,45],
+  [6754,'Trip mileage','The subtotal mileage screen shows the trip distance separately from the main odometer.',24,45],
+  [6756,'Driving range','The instrument display shows the vehicle’s estimated remaining range.',24,45],
+  [6757,'Refillable capacity','The fuel screen displays refillable capacity in liters.',24,45],
+ ]],
+ ['Vehicle and service', [
+  [6753,'Accessory consumption','The display lists consumers such as air conditioning, steering wheel heating and seat heating.',24,46],
+  [6755,'Engine oil','The engine-oil view shows oil temperature and a field for oil level when data is available.',24,45],
+  [6762,'Service reminders','Oil-change and condition-check intervals are displayed in distance and days. The photographed VIN is masked.',76,45],
+  [6771,'Vehicle information','The vehicle information screen uses compact dials to make space for the service graphic.',62,46],
+  [6772,'Performance recording preview','The center screen previews the performance recording interface while the vehicle is stationary.',52,47],
+  [6774,'Alternate recording scene','The performance view can show a different backdrop behind the vehicle graphic.',50,48],
+  [6775,'Performance recording metrics','Acceleration, distance and elapsed time appear above the vehicle graphic in recording mode.',50,40],
+ ]],
+ ['Display settings', [
+  [6758,'Date and time','The left panel displays the time, day and date.',24,45],
+  [6759,'Display accents','Choose a color from the on-screen palette to personalize the cluster accents.',77,47],
+  [6763,'Dial settings','The menu shows speed dial and RPM configuration options.',78,46],
+  [6764,'Pointer color','Choose a pointer color from the palette or use the Follow ambient setting shown in the menu.',77,46],
+  [6765,'Car graphic color','Choose a color for the on-screen vehicle graphic to match your Audi.',78,46],
+  [6766,'Driving units','Select units for distance, speed, fuel volume and consumption.',78,45],
+  [6767,'Temperature, pressure and clock','Set Fahrenheit or Celsius, choose pressure units and switch between 12- and 24-hour time.',77,45],
+  [6768,'Additional display options','The menu includes boot sound, tire pressure display and phone mirroring settings.',76,46],
+  [6769,'Casting preferences','The settings menu shows phone-cast resolution and where wireless or navigation casting appears.',78,46],
+ ]],
+];
+
+export const clusterPhotoGroups = photoGroups.map(([label, photos]) => ({
+ label,
+ views: photos.map(([file, title, description, x, y, existingId]) => ({
+  id: existingId || `photo-${file}`,
+  label: title,
+  image: `/products/digital-instrument-cluster/installed/cluster-${file}.jpg`,
+  alt: `Installed Audi digital instrument cluster showing ${title.toLowerCase()}`,
+  source: `IMG_${file}.JPG`,
+  features: [{
+   id: `detail-${file}`, label: title, short: label, x, y, scale: 1.85,
+   title, description, options: [], detail: '',
+  }],
+ })),
+}));

@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import {Link} from 'react-router-dom';
 import {apiFetch} from '../lib/api';
-import {CLUSTER_PATH,CLUSTER_IMAGE,CLUSTER_NAME,CLUSTER_OFFER,CLUSTER_VIEWS} from '../lib/digitalCluster';
+import {CLUSTER_PATH,CLUSTER_IMAGE,CLUSTER_NAME,CLUSTER_OFFER,CLUSTER_VIEWS,CLUSTER_VIEW_GROUPS} from '../lib/digitalCluster';
 import {useCart} from '../context';
 import './DigitalCluster.css';
 
@@ -31,9 +31,26 @@ export default function DigitalCluster(){
  const [previousImage,setPreviousImage]=useState(null);
  const view=CLUSTER_VIEWS[viewIndex];
  const features=view.features;
- useEffect(()=>{CLUSTER_VIEWS.slice(1).forEach(item=>{const image=new Image();image.src=item.image;});},[]);
+ useEffect(()=>{
+  for(const offset of [-1,1]){
+   const next=CLUSTER_VIEWS[(viewIndex+offset+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length];
+   const image=new Image();
+   image.src=next.image;
+  }
+ },[viewIndex]);
  useEffect(()=>{if(!active)return;const dismiss=event=>{if(!(event.target instanceof Element)||event.target.closest('.cluster-hotspot, .cluster-feature-nav, .cluster-popover'))return;setActive(null);};document.addEventListener('click',dismiss);return ()=>document.removeEventListener('click',dismiss);},[active]);
- function changeView(direction){if(imageState==='ready')setPreviousImage(view.image);setActive(null);setImageState('loading');setImageRetry(0);setViewIndex(index=>(index+direction+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length);}
+ function selectView(index){
+  if(index===viewIndex)return;
+  if(imageState==='ready')setPreviousImage(view.image);
+  setActive(null);
+  setImageState('loading');
+  setImageRetry(0);
+  setViewIndex(index);
+ }
+ function changeView(direction){
+  selectView((viewIndex+direction+CLUSTER_VIEWS.length)%CLUSTER_VIEWS.length);
+ }
+
  const {addItem,setCartOpen}=useCart();
  const [status,setStatus]=useState('idle');
  const [error,setError]=useState('');
@@ -60,6 +77,14 @@ export default function DigitalCluster(){
    <p className="cluster-savings">SAVE $200 ON YOUR COCKPIT UPGRADE</p>
    <button type="button" className="btn" onClick={addCluster}>ADD TO CART</button></div></header>
   {token&&<section className="cluster-unsubscribe"><h2>Product waitlist</h2><p role="status">{removed?'You’ve been removed from this product’s waitlist.':'Unsubscribe from Digital Instrument Cluster availability updates.'}</p>{!removed&&<button className="btn-outline" onClick={unsubscribe} disabled={status==='sending'}>UNSUBSCRIBE</button>}{error&&<p role="alert">{error}</p>}</section>}
+  <div className="cluster-view-picker">
+   <label htmlFor="cluster-view-select">Browse cluster views</label>
+   <select id="cluster-view-select" className="fi" value={viewIndex} onChange={event=>selectView(Number(event.target.value))}>
+    {CLUSTER_VIEW_GROUPS.map(group=><optgroup key={group.label} label={group.label}>
+     {group.views.map(item=><option key={item.id} value={CLUSTER_VIEWS.indexOf(item)}>{item.label}</option>)}
+    </optgroup>)}
+   </select>
+  </div>
   <section className="cluster-explorer" aria-label="Interactive instrument cluster">
    <div className="cluster-view" onKeyDown={event=>{if(event.key==='Escape')setActive(null);}}>
     <div className="cluster-view-label"><span>EXPLORE THE SYSTEM</span><span className="cluster-view-name" role="status">{view.label} · {viewIndex+1} / {CLUSTER_VIEWS.length}</span></div>
@@ -81,8 +106,8 @@ export default function DigitalCluster(){
      {imageState==='error'&&<div className="cluster-image-status" role="alert"><p>This view couldn’t load.</p><button className="btn-outline" onClick={()=>{setImageState('loading');setImageRetry(value=>value+1);}}>TRY AGAIN</button></div>}
      <div className="cluster-popover-host" aria-live="polite" aria-atomic="true">{detail&&<section className="cluster-popover" id="cluster-detail" aria-label={detail.label}>
       <button type="button" className="cluster-popover-close" aria-label="Close feature details" onClick={()=>setActive(null)}>×</button>
-      <p className="cluster-eyebrow">{detail.label}</p><h2>{detail.title}</h2><p>{detail.description}</p><ul className="cluster-options">{detail.options.map(option=><li key={option}>{option}</li>)}</ul><p className="cluster-detail-note">{detail.detail}</p>
-      <div className="cluster-insight-footer"><button type="button" className="cluster-insight-back" aria-label="Back" onClick={()=>setActive(features[(features.indexOf(detail)-1+features.length)%features.length].id)}><ClusterArrow direction="left"/> BACK</button><button type="button" className="cluster-insight-next" aria-label="Next" onClick={()=>setActive(features[(features.indexOf(detail)+1)%features.length].id)}>NEXT <ClusterArrow/></button></div>
+      <p className="cluster-eyebrow">{detail.label}</p><h2>{detail.title}</h2><p>{detail.description}</p>{detail.options.length>0&&<ul className="cluster-options">{detail.options.map(option=><li key={option}>{option}</li>)}</ul>}{detail.detail&&<p className="cluster-detail-note">{detail.detail}</p>}
+      {features.length>1&&<div className="cluster-insight-footer"><button type="button" className="cluster-insight-back" aria-label="Back" onClick={()=>setActive(features[(features.indexOf(detail)-1+features.length)%features.length].id)}><ClusterArrow direction="left"/> BACK</button><button type="button" className="cluster-insight-next" aria-label="Next" onClick={()=>setActive(features[(features.indexOf(detail)+1)%features.length].id)}>NEXT <ClusterArrow/></button></div>}
      </section>}</div>
     </div>
     <div className="cluster-view-footer"><p>{detail?'Click outside this insight to return to the full view.':'Tap a glowing point to take a closer look.'}</p>{detail&&<button className="cluster-reset" onClick={()=>setActive(null)}>↺ RESET VIEW</button>}</div>
@@ -91,6 +116,7 @@ export default function DigitalCluster(){
 
    <div className="cluster-feature-nav" role="group" aria-label="System features">{features.map(item=><button key={item.id} disabled={imageState!=='ready'} aria-pressed={active===item.id} aria-controls="cluster-detail" onClick={()=>setActive(active===item.id?null:item.id)}><span className="cluster-feature-dot" aria-hidden="true"/><span><strong>{item.label}</strong><small>{item.short}</small></span><span className="cluster-feature-arrow"><ClusterArrow direction="diagonal"/></span></button>)}</div>
   </section>
+  <p className="cluster-demo-note">Installed photos show illustrative odometer mileage.</p>
   <section className="cluster-specs" aria-label="Product highlights"><div><span>01 / CLARITY</span><h2>SEE THE DIFFERENCE.</h2><p>1920 × 720 resolution, 2K visual support and an automotive Linux operating system.</p></div><div><span>02 / CONNECTION</span><h2>STAY CONNECTED.</h2><p>Wireless Apple CarPlay, Android Auto, AirPlay and HiCar. HDMI input, factory HUD and reversing camera support.</p></div><div><span>03 / INTEGRATION</span><h2>KEEP WHAT MATTERS.</h2><p>Retain your original mainboard, vehicle data, steering wheel controls, factory menus and safety alerts.</p></div></section>
   <section className="cluster-purchase-details" aria-labelledby="cluster-purchase-title">
    <h2 id="cluster-purchase-title">MAKE IT YOUR AUDI.</h2>
