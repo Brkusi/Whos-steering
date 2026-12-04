@@ -17,8 +17,7 @@ function CartSnapshot(){
 }
 test('hotspots zoom to the selected part, explain options and reset with Escape',()=>{
  mount(<DigitalCluster/>);const buttons=host.querySelectorAll('.cluster-hotspot');expect(Array.from(buttons).every(button=>button.textContent==='')).toBe(true);expect(host.querySelector('.cluster-view-label').textContent).toContain('EXPLORE THE SYSTEM');
- act(()=>buttons[0].click());expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(2.05)');expect(host.querySelector('#cluster-detail').textContent).toContain('Sport');expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
- act(()=>buttons[1].click());expect(host.querySelector('#cluster-detail').textContent).toContain('Apple CarPlay');expect(host.querySelector('.cluster-popover')).not.toBeNull();
+ act(()=>buttons[0].click());expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1.85)');expect(host.querySelector('#cluster-detail').textContent).toContain('Outlined center dial');expect(buttons[0].getAttribute('aria-pressed')).toBe('true');
  act(()=>host.querySelector('.cluster-view').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1)');
 });
 test('adds a cluster at the sale price and opens the cart',()=>{
@@ -41,7 +40,7 @@ test('store card and metadata show the available offer',()=>{
 
 test('Explore other features visits every supplied photo, resets zoom and uses the matching hotspots',()=>{
  mount(<DigitalCluster/>);const image=()=>host.querySelector('.cluster-view-image');
- expect(CLUSTER_VIEWS).toHaveLength(40);expect(new Set(CLUSTER_VIEWS.map(view=>view.source)).size).toBe(40);
+ expect(CLUSTER_VIEWS).toHaveLength(35);expect(CLUSTER_VIEWS.every(view=>view.image.includes('/reframed/'))).toBe(true);expect(new Set(CLUSTER_VIEWS.map(view=>view.source)).size).toBe(35);
  act(()=>host.querySelector('.cluster-hotspot').click());expect(host.querySelector('.cluster-popover')).not.toBeNull();expect(host.querySelector('.cluster-next')).toBeNull();act(()=>host.querySelector('h1').click());
  for(let index=1;index<CLUSTER_VIEWS.length;index++){
   act(()=>host.querySelector('.cluster-next').click());expect(host.querySelector('.cluster-popover')).toBeNull();expect(host.querySelector('.cluster-image-layer').style.transform).toContain('scale(1)');expect(image().getAttribute('src')).toBe(CLUSTER_VIEWS[index].image);expect(host.querySelector('.cluster-view-name').textContent).toContain(CLUSTER_VIEWS[index].label);expect(host.querySelector('.cluster-hotspot').disabled).toBe(true);
@@ -63,10 +62,13 @@ test('overview navigation sits beneath the unit, disappears during insights, and
  act(()=>host.querySelector('.cluster-view-image').dispatchEvent(new Event('load')));expect(host.querySelector('.cluster-previous-image').classList.contains('is-fading')).toBe(true);act(()=>host.querySelector('.cluster-previous-image').dispatchEvent(new Event('animationend',{bubbles:true})));expect(host.querySelector('.cluster-previous-image')).toBeNull();expect(host.querySelector('.cluster-view-image').style.visibility).toBe('visible');
 });
 
-test('the bottom-corner arrow cycles insights and keeps the overview button hidden',()=>{
- mount(<DigitalCluster/>);const features=CLUSTER_VIEWS[0].features;expect(host.querySelector('.cluster-floating-waitlist').textContent).toContain('ADD TO CART');act(()=>host.querySelector('.cluster-hotspot').click());
- for(let step=1;step<=features.length;step++){
-  const next=features[step%features.length];const button=host.querySelector('.cluster-insight-next');button.focus();act(()=>button.click());expect(host.querySelector('.cluster-popover').getAttribute('aria-label')).toBe(next.label);expect(host.querySelector('.cluster-hotspot[aria-pressed=true]').getAttribute('aria-label')).toBe('Explore '+next.label);expect(host.querySelector('.cluster-next')).toBeNull();expect(document.activeElement).toBe(host.querySelector('.cluster-insight-next'));
- }
- act(()=>host.querySelector('.cluster-insight-back').click());expect(host.querySelector('.cluster-popover').getAttribute('aria-label')).toBe(features.at(-1).label);expect(host.querySelector('.cluster-insight-next').textContent).not.toContain('INSIGHT');act(()=>document.body.click());expect(host.querySelector('.cluster-popover')).toBeNull();expect(host.querySelector('.cluster-next')).not.toBeNull();
+test('a single-insight gallery photo has no insight cycling controls',()=>{
+ mount(<DigitalCluster/>);
+ expect(host.querySelector('.cluster-floating-waitlist').textContent).toContain('ADD TO CART');
+ act(()=>host.querySelector('.cluster-hotspot').click());
+ expect(host.querySelector('.cluster-insight-next')).toBeNull();
+ expect(host.querySelector('.cluster-insight-back')).toBeNull();
+ expect(host.querySelector('.cluster-next')).toBeNull();
+ act(()=>document.body.click());
+ expect(host.querySelector('.cluster-next')).not.toBeNull();
 });
