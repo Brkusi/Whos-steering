@@ -43,6 +43,24 @@ test.each(WHEEL_STYLES)('$brand $style lists wheel shape or style immediately af
  expect(features[2].textContent).toMatch(/^3\. Wheel (Shape|Style)$/);
 });
 
+test('adding an airbag cover puts its styling before heating and driver assistance', async () => {
+ await mount();
+ const features = () => [...host.querySelectorAll('.feature-wizard-edit option')].map(option => option.value);
+ jump('details-airbag-cover');
+ expect(features()).not.toContain('details-airbag-material');
+ clickLabel('Airbag Cover: YES');
+ next();
+ expect(host.querySelector('.feature-wizard-panel h2').textContent).toBe('Airbag Material');
+ expect(features().slice(features().indexOf('details-airbag-cover'), features().indexOf('details-driver-assistance') + 1)).toEqual([
+  'details-airbag-cover', 'details-airbag-material', 'details-airbag-stitch-color',
+  'details-audi-logo-color', 'details-full-airbag-unit', 'details-heated-steering', 'details-driver-assistance',
+ ]);
+ jump('details-airbag-cover');
+ clickLabel('Airbag Cover: NO');
+ expect(features()).not.toContain('details-airbag-material');
+ expect(features()).not.toContain('details-airbag-stitch-color');
+});
+
 test('shape-dependent features disappear for a yoke and reappear when returning to round',async()=>{
  await mount('brand=BMW&style=F-Series&year=2018&model=M3');jump('style-wheel-shape');
  act(()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Yoke').click());

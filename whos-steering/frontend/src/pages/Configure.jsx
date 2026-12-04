@@ -1045,13 +1045,6 @@ export default function Configure() {
           <Sect label="Airbag Cover" value={cfg.airbagCompat?'Added':'No cover'}>
             <Toggle label="Airbag Cover" sub={cfg.brand==='BMW'&&cfg.wheelStyleType==='F-Series'?'FREE':'+$25.00'} value={cfg.airbagCompat} onChange={setAirbagCover}/>
           </Sect>
-          {!isBmw2010(cfg)&&(cfg.airbagCompat||isAudiRS2020(cfg))&&<Sect label="Full Airbag Unit" value={cfg.airbagUpgrade?'Added':'Not added'}>
-            <Toggle label={isAudiRS2020(cfg)?'Full Upgraded Airbag Unit (includes cover)':'Will you require a full upgraded airbag unit (full airbag not just cover)?'}
-              sub={isAudiRS2020(cfg)&&!cfg.airbagCompat?'+$100.00 including cover':'+$75.00'} value={cfg.airbagUpgrade}
-              onChange={v=>isAudiRS2020(cfg)&&v?setCfg(prev=>currentWheelOptions({...prev,airbagCompat:true,airbagUpgrade:true})):set('airbagUpgrade',v)}/>
-          </Sect>}
-          <Sect label="Heated Steering" value={cfg.heated?'Added':'Not added'}><Toggle label="Heated Steering" sub={!isAudi?'+$75.00':''} value={cfg.heated} onChange={v=>set('heated',v)}/></Sect>
-          {!isBmw2010(cfg)&&<Sect label="Driver Assistance" value={cfg.laneAssist?'Retained':'Not added'}><Toggle label={!isAudi?'Does Your Original Steering Wheel Have Driver Assistance Functionality?':'Lane Assist Compatible'} sub={!isAudi?(cfg.laneAssist?'Yes (I want to retain Driver Assistance) — +$30.00':'No'):''} value={cfg.laneAssist} onChange={v=>set('laneAssist',v)}/></Sect>}
           {cfg.airbagCompat&&<Sect label="Airbag Material" value={materialLabel(cfg.airbagMat)}>
             <div style={{display:'flex',flexWrap:'wrap',gap:7,marginBottom:14}}>{AIRBAG_MATS.map(m=><button key={m.n} className={`ob${cfg.airbagMat===m.n?' on':''}`} onClick={()=>{set('airbagMat',m.n);set('airbagCol',null);set('airbagCustomColor','');}}>{materialLabel(m.n)}</button>)}</div>
             {errors.airbagMaterial&&<div className="err-msg">Please choose an airbag material.</div>}
@@ -1067,6 +1060,13 @@ export default function Configure() {
             <Sect label="Airbag Trim Color *" value={configuredColor(cfg.dodgeAirbagTrimCol,cfg.dodgeAirbagTrimCustomColor)}><ColorGrid colors={COLORS} selected={cfg.dodgeAirbagTrimCol} onSelect={v=>{set('dodgeAirbagTrimCol',v);set('dodgeAirbagTrimCustomColor','');}}/><CustomColorInput label="Type Any Color:" value={cfg.dodgeAirbagTrimCustomColor} onChange={v=>{set('dodgeAirbagTrimCustomColor',v);set('dodgeAirbagTrimCol',null);}}/>{errors.dodgeAirbagTrimColor&&<div className="err-msg">Please choose an airbag trim color.</div>}</Sect>
             <Sect label="SRT Logo Color *" value={configuredColor(cfg.dodgeLogoCol,cfg.dodgeLogoCustomColor)}><ColorGrid colors={COLORS} selected={cfg.dodgeLogoCol} onSelect={v=>{set('dodgeLogoCol',v);set('dodgeLogoCustomColor','');}}/><CustomColorInput label="Type Any Color:" value={cfg.dodgeLogoCustomColor} onChange={v=>{set('dodgeLogoCustomColor',v);set('dodgeLogoCol',null);}}/>{errors.dodgeLogoColor&&<div className="err-msg">Please choose an SRT logo color.</div>}</Sect>
           </>}
+          {!isBmw2010(cfg)&&(cfg.airbagCompat||isAudiRS2020(cfg))&&<Sect label="Full Airbag Unit" value={cfg.airbagUpgrade?'Added':'Not added'}>
+            <Toggle label={isAudiRS2020(cfg)?'Full Upgraded Airbag Unit (includes cover)':'Will you require a full upgraded airbag unit (full airbag not just cover)?'}
+              sub={isAudiRS2020(cfg)&&!cfg.airbagCompat?'+$100.00 including cover':'+$75.00'} value={cfg.airbagUpgrade}
+              onChange={v=>isAudiRS2020(cfg)&&v?setCfg(prev=>currentWheelOptions({...prev,airbagCompat:true,airbagUpgrade:true})):set('airbagUpgrade',v)}/>
+          </Sect>}
+          <Sect label="Heated Steering" value={cfg.heated?'Added':'Not added'}><Toggle label="Heated Steering" sub={!isAudi?'+$75.00':''} value={cfg.heated} onChange={v=>set('heated',v)}/></Sect>
+          {!isBmw2010(cfg)&&<Sect label="Driver Assistance" value={cfg.laneAssist?'Retained':'Not added'}><Toggle label={!isAudi?'Does Your Original Steering Wheel Have Driver Assistance Functionality?':'Lane Assist Compatible'} sub={!isAudi?(cfg.laneAssist?'Yes (I want to retain Driver Assistance) — +$30.00':'No'):''} value={cfg.laneAssist} onChange={v=>set('laneAssist',v)}/></Sect>}
           </div>
 
           {/* Review / final checkout */}
