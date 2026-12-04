@@ -49,8 +49,8 @@ export const clusterPhotoGroups = photoGroups.map(([label, photos]) => ({
  views: photos.map(([file, title, description, x, y, existingId]) => ({
   id: existingId || `photo-${file}`,
   label: title,
-  image: `/products/digital-instrument-cluster/installed/cluster-${file}.jpg`,
-  alt: `Installed Audi digital instrument cluster showing ${title.toLowerCase()}`,
+  image: `/products/digital-instrument-cluster/reframed/cluster-${file}.jpg`,
+  alt: `Audi digital instrument cluster display showing ${title.toLowerCase()}`,
   source: `IMG_${file}.JPG`,
   features: [{
    id: `detail-${file}`, label: title, short: label, x, y, scale: 1.85,

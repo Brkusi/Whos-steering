@@ -117,7 +117,7 @@ export default function DigitalCluster(){
 
    <div className="cluster-feature-nav" role="group" aria-label="System features">{features.map(item=><button key={item.id} disabled={imageState!=='ready'} aria-pressed={active===item.id} aria-controls="cluster-detail" onClick={()=>setActive(active===item.id?null:item.id)}><span className="cluster-feature-dot" aria-hidden="true"/><span><strong>{item.label}</strong><small>{item.short}</small></span><span className="cluster-feature-arrow"><ClusterArrow direction="diagonal"/></span></button>)}</div>
   </section>
-  <p className="cluster-demo-note">Installed photos show illustrative odometer mileage.</p>
+  <p className="cluster-demo-note">Display photos are shown in a common cluster frame. Odometer readings are illustrative.</p>
   <section className="cluster-specs" aria-label="Product highlights"><div><span>01 / CLARITY</span><h2>SEE THE DIFFERENCE.</h2><p>1920 × 720 resolution, 2K visual support and an automotive Linux operating system.</p></div><div><span>02 / CONNECTION</span><h2>STAY CONNECTED.</h2><p>Wireless Apple CarPlay, Android Auto, AirPlay and HiCar. HDMI input, factory HUD and reversing camera support.</p></div><div><span>03 / INTEGRATION</span><h2>KEEP WHAT MATTERS.</h2><p>Retain your original mainboard, vehicle data, steering wheel controls, factory menus and safety alerts.</p></div></section>
   <section className="cluster-purchase-details" aria-labelledby="cluster-purchase-title">
    <h2 id="cluster-purchase-title">MAKE IT YOUR AUDI.</h2>
