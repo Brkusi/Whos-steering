@@ -856,6 +856,30 @@ export default function Configure() {
 
           {/* Style */}
           <div ref={styleRef} data-step="style" style={{ scrollMarginTop: stepScrollMargin }}>
+          {isAudiB85(cfg) && <Sect label="Wheel Style" value="Sport (Flat Bottom)"><p style={{color:'var(--t)',margin:0}}>Sport flat-bottom shape with standard steering wheel buttons included.</p></Sect>}
+          {usesSource2D(cfg) && !isAudiB85(cfg) && <Sect label="Wheel Shape" value={cfg.bmwShape || 'Round'}>
+            <div className="fseries-shape-grid">
+              {sourceWheelShapes(cfg).map(shape => <button key={shape} type="button" className={`fseries-shape${(cfg.bmwShape || 'Round') === shape ? ' on' : ''}`} aria-pressed={(cfg.bmwShape || 'Round') === shape} onClick={() => set('bmwShape', shape)}>
+                <span className="fseries-shape-image">
+                  <img src={`/models/${bmwAssetFamily(cfg)}/source/${F_SERIES_SHAPE_IDS[shape]}.webp`} alt=""/>
+                  {bmwAssetFamily(cfg) === 'porsche-992' && shape === 'Flat bottom' && <img src="/models/porsche-992/source/cf/flat-round-glossy.webp" alt="" aria-hidden="true" />}
+                </span><span>{shape === 'Sport' ? 'Sport (Flat Bottom)' : shape}</span>
+              </button>)}
+            </div>
+            {cfg.bmwShape === 'Yoke' && <p style={{color:'var(--t)',fontSize:13}}>The open top has no center stripe or RPM display.</p>}
+          </Sect>}
+
+          {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Wheel Shape" value={cfg.wheelStyle === 'Sport' ? 'Sports Style' : 'Original'}>
+            <div style={{display:'flex',gap:8}}>{[['Standard','Original'],['Sport','Sports Style']].map(([value,label]) =>
+              <button type="button" key={value} className={`ob${cfg.wheelStyle === value ? ' on' : ''}`} aria-pressed={cfg.wheelStyle === value} onClick={() => set('wheelStyle',value)}>{label}</button>
+            )}</div>
+          </Sect>}
+          {!(isAudi && cfg.wheelStyleType === 'R8') && !usesSource2D(cfg) && (
+            <Sect label="Wheel Style" value={cfg.wheelStyle}>
+              <OptionRow options={['Standard', 'Sport']} selected={cfg.wheelStyle} onSelect={v => set('wheelStyle', v)} />
+            </Sect>
+          )}
+
           {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Steering wheel buttons">
             <Toggle
               label="Add Buttons"
@@ -871,19 +895,6 @@ export default function Configure() {
               </div>
               <p role="status">Your car must already support Drive Select and Push to Start{cfg.buttonConfiguration === 'R8 configuration' ? ', Race mode, and the switchable exhaust' : ''} for these buttons to work.</p>
             </>}
-          </Sect>}
-
-          {isAudiB85(cfg) && <Sect label="Wheel Style" value="Sport (Flat Bottom)"><p style={{color:'var(--t)',margin:0}}>Sport flat-bottom shape with standard steering wheel buttons included.</p></Sect>}
-          {usesSource2D(cfg) && !isAudiB85(cfg) && <Sect label="Wheel Shape" value={cfg.bmwShape || 'Round'}>
-            <div className="fseries-shape-grid">
-              {sourceWheelShapes(cfg).map(shape => <button key={shape} type="button" className={`fseries-shape${(cfg.bmwShape || 'Round') === shape ? ' on' : ''}`} aria-pressed={(cfg.bmwShape || 'Round') === shape} onClick={() => set('bmwShape', shape)}>
-                <span className="fseries-shape-image">
-                  <img src={`/models/${bmwAssetFamily(cfg)}/source/${F_SERIES_SHAPE_IDS[shape]}.webp`} alt=""/>
-                  {bmwAssetFamily(cfg) === 'porsche-992' && shape === 'Flat bottom' && <img src="/models/porsche-992/source/cf/flat-round-glossy.webp" alt="" aria-hidden="true" />}
-                </span><span>{shape === 'Sport' ? 'Sport (Flat Bottom)' : shape}</span>
-              </button>)}
-            </div>
-            {cfg.bmwShape === 'Yoke' && <p style={{color:'var(--t)',fontSize:13}}>The open top has no center stripe or RPM display.</p>}
           </Sect>}
 
           {/* LED / RPM Display Strip — both brands, price differs by brand */}
@@ -928,17 +939,6 @@ export default function Configure() {
             <CustomColorInput label="Type Any Stitch Color (Max Two):" value={cfg.stitchCustomColor} onChange={v => { set('stitchCustomColor', v); set('stitchColor', null); }} placeholder="e.g. Gold, Magenta, Dual Colors..." />
             {errors.stitchColor && <div className="err-msg" style={{ marginTop: 8 }}>Please choose a stitch color.</div>}
           </Sect>}
-
-          {isAudi && cfg.wheelStyleType === 'R8' && <Sect label="Wheel Shape" value={cfg.wheelStyle === 'Sport' ? 'Sports Style' : 'Original'}>
-            <div style={{display:'flex',gap:8}}>{[['Standard','Original'],['Sport','Sports Style']].map(([value,label]) =>
-              <button type="button" key={value} className={`ob${cfg.wheelStyle === value ? ' on' : ''}`} aria-pressed={cfg.wheelStyle === value} onClick={() => set('wheelStyle',value)}>{label}</button>
-            )}</div>
-          </Sect>}
-          {!(isAudi && cfg.wheelStyleType === 'R8') && !usesSource2D(cfg) && (
-            <Sect label="Wheel Style" value={cfg.wheelStyle}>
-              <OptionRow options={['Standard', 'Sport']} selected={cfg.wheelStyle} onSelect={v => set('wheelStyle', v)} />
-            </Sect>
-          )}
 
           {/* Paddles */}
           {<Sect label="Paddle Shifters" value={paddleLabel(cfg.paddleShifters) + (cfg.paddleShifters === 'Magnetic' ? ` · ${cfg.paddleLength}` : isAudi && ['B9','R8'].includes(cfg.wheelStyleType) && cfg.paddleShifters === 'Standard' ? ` · ${cfg.paddleFinish === 'Stealth' ? 'Black' : 'Classic'}` : '')}>

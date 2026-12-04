@@ -3,6 +3,7 @@ import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
 import Configure from './Configure';
 import {CartProvider} from '../context';
+import {WHEEL_STYLES} from '../lib/wheelStyles';
 jest.mock('../components/LedDisplay',()=>()=> <div>LED display</div>);
 jest.mock('../components/FSeriesPreview',()=>()=> <div>Wheel preview</div>);
 jest.mock('../components/B9ModelPreview',()=>()=> <div>Wheel preview</div>);
@@ -34,6 +35,14 @@ test('missing photo blocks Next and final validation returns to the exact missin
  next();expect(host.querySelector('.feature-wizard-panel h2').textContent).toBe('Current Wheel Photo');expect(host.textContent).toContain('A photo of your current wheel is required');
  jump('review');next();expect(host.querySelector('.feature-wizard-panel h2').textContent).toBe('Current Wheel Photo');expect(host.querySelector('[role="dialog"]')).toBeNull();
 });
+test.each(WHEEL_STYLES)('$brand $style lists wheel shape or style immediately after the photo', async ({brand, style}) => {
+ const params = new URLSearchParams({brand, style});
+ await mount(params.toString());
+ const features = [...host.querySelectorAll('.feature-wizard option')];
+ expect(features[1].value).toBe('vehicle-current-wheel-photo');
+ expect(features[2].textContent).toMatch(/^3\. Wheel (Shape|Style)$/);
+});
+
 test('shape-dependent features disappear for a yoke and reappear when returning to round',async()=>{
  await mount('brand=BMW&style=F-Series&year=2018&model=M3');jump('style-wheel-shape');
  act(()=>[...host.querySelectorAll('button')].find(b=>b.textContent==='Yoke').click());
