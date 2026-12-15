@@ -26,6 +26,7 @@ const OrderConfirmation = lazy(() => import('./pages/OrderConfirmation'));
 const CustomOrderConfirmation = lazy(() => import('./pages/CustomOrderConfirmation'));
 const Login             = lazy(() => import('./pages/Login'));
 const Account           = lazy(() => import('./pages/Account'));
+const Review            = lazy(() => import('./pages/Review'));
 const Contact           = lazy(() => import('./pages/Contact'));
 const Admin             = lazy(() => import('./pages/Admin'));
 const TermsOfService    = lazy(() => import('./pages/TermsOfService'));
@@ -66,6 +67,7 @@ export default function App() {
               <Route path="/custom-order-confirmation" element={<CustomOrderConfirmation />} />
               <Route path="/login"              element={<Login />} />
               <Route path="/account"            element={<Account />} />
+              <Route path="/review"             element={<Review />} />
               <Route path="/contact"            element={<Contact />} />
               <Route path="/admin"              element={<Admin />} />
               {/* Legal pages */}
