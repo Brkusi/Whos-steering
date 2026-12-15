@@ -28,4 +28,25 @@ router.post('/', rateLimit({ windowMs: 60 * 60 * 1000, max: 5 }), async (req, re
   }
 });
 
+router.post('/review', rateLimit({ windowMs: 60 * 60 * 1000, max: 5 }), async (req, res) => {
+  const { name, orderNumber, review } = req.body || {};
+  const validText = (value, max) => typeof value === 'string' && value.length <= max && Boolean(value.trim());
+
+  if (!validText(name, 100) || !validText(orderNumber, 80) || !validText(review, 3000)) {
+    return res.status(400).json({ error: 'Enter your name, order number, and review.' });
+  }
+
+  try {
+    await mail.sendEmail({
+      to: mail.INQUIRY_ADDRESS,
+      subject: "Who's Steering order review",
+      html: `${emailHeading('New order review')}<p><strong>Name:</strong> ${escape(name.trim())}</p><p><strong>Order number:</strong> ${escape(orderNumber.trim())}</p><p><strong>Review:</strong></p><p>${escape(review.trim()).replace(/\r?\n/g, '<br>')}</p>`,
+    });
+    return res.json({ ok: true });
+  } catch (error) {
+    console.error('Order review email failed:', error.message);
+    return res.status(503).json({ error: 'Your review could not be sent. Please try again.' });
+  }
+});
+
 module.exports = router;
