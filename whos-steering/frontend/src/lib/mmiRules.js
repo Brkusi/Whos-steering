@@ -19,3 +19,6 @@ Write to service@whossteering.com from the email address you ordered with, and i
 // Names only what does not work. BRIAN does not want a claim about every HN+R unit on the site.
 export const MMI_SOFTWARE_RULE = `The factory MMI 3G+ with unmodified software. MIB2, MHI2, 3G Basic and 3G High are not supported.
 Not sure? Before you buy, email a photo of your Version information screen to service@whossteering.com and we check it for you.`;
+
+// How long a Gold order takes. The email in backend/lib/theme-orders.js says the same.
+export const GOLD_WAIT = 'It can take up to 12 hours after your payment, but it is typically quick.';

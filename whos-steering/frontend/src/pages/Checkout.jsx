@@ -546,7 +546,7 @@ export default function Checkout() {
           </div>
           <div style={{ marginTop: 20, padding: '12px 0', borderTop: '1px solid var(--b)', fontSize: 14, color: 'var(--t)', lineHeight: 1.9 }}>
             {!mmiOnly && <>🛡 6 Month Warranty<br /></>}
-            {hasThemes && <>MMI package: you download it from your account when your files are ready. We’ll email you.<br /></>}
+            {hasThemes && <>MMI package: you download it from your account when your files are ready. We’ll email you. Gold can take up to 12 hours after your payment, but it is typically quick.<br /></>}
             {hasCard && <>📦 Free shipping for your cards within the contiguous U.S.<br /></>}
             {hasCustomWheels && <>⏱ 3–5 Week Custom Build Time<br /></>}
             {hasInStockWheels && <>📦 In-stock wheels are already built<br /></>}

@@ -5,6 +5,7 @@ import { INSTALL_PATH, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEME_OPTIONS, orderI
 import { canWriteCards } from '../lib/sdCard';
 import SdCardFiles from './SdCardFiles';
 import SdCardSteps, { OneCardEach } from './SdCardSteps';
+import { GOLD_WAIT } from '../lib/mmiRules';
 import ThemeCardUpdate from './ThemeCardUpdate';
 import ThemeVinFields, { EMPTY_VIN, vinProblem } from './ThemeVinFields';
 import './ThemeOrders.css';
@@ -39,6 +40,7 @@ function ThemeDownload({ order, onChanged }) {
   const [vin, setVin] = useState(EMPTY_VIN);
   const [error, setError] = useState('');
   const [state, help] = STATES[order.needsPhotos && order.state === 'preparing' ? 'photos' : order.state] || [order.state, ''];
+  const goldWait = order.state === 'preparing' && order.tier === 'gold';
   async function correct(event) {
     event.preventDefault();
     const problem = vinProblem(vin);
@@ -59,7 +61,7 @@ function ThemeDownload({ order, onChanged }) {
       <figcaption>{own ? 'Example with our standard picture of your model and color. Your files show your own car.' : 'Your Home screen in the Apex theme, one of your 18.'}</figcaption></figure>}
     <div className="theme-download-main"><div className="theme-download-row">
       <div><p className="theme-label">{order.tier === 'platinum' ? 'Platinum' : 'Gold'}{order.isUpdate && ', new card'}</p><h3>{order.detail}</h3><p>Order {order.orderNumber}, VIN ending in {order.vinLast4}</p><p className="theme-state">{state}</p>
-        {order.correctionRequested ? <p>We are checking the new VIN you sent.</p> : help && <p>{help}</p>}</div>
+        {order.correctionRequested ? <p>We are checking the new VIN you sent.</p> : help && <p>{help}{goldWait && ` ${GOLD_WAIT}`}</p>}</div>
       <div className="theme-orders-actions">
         {order.canCorrectVin && !correcting && <button className="btn-outline" onClick={() => setCorrecting(true)}>Correct the VIN</button>}
       </div>

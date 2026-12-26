@@ -5,6 +5,7 @@ import ThemeDownloads from './ThemeDownloads';
 import Checkout from '../pages/Checkout';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
+import { GOLD_WAIT } from '../lib/mmiRules';
 import { THEME_OPTIONS, orderImage } from '../lib/mmiThemes';
 
 jest.mock('../lib/api', () => ({ apiFetch: jest.fn(), authToken: () => global.sessionStorage.getItem('ws_token'), warmAccountService: jest.fn() }));
@@ -30,6 +31,13 @@ async function mount(element) {
 }
 const button = text => [...host.querySelectorAll('button')].find(item => item.textContent.includes(text));
 const click = item => act(async () => { item.click(); });
+
+test('the account names the wait for Gold files being prepared, and only for those', async () => {
+  const waits = [{ tier: 'gold', state: 'preparing' }, { tier: 'gold', state: 'ready' }, { tier: 'platinum', state: 'preparing' }];
+  orders = waits.map((wait, index) => ({ ...ORDER, ...wait, id: `card-${index}`, update: null }));
+  await mount(<ThemeDownloads />);
+  expect([...host.querySelectorAll('.theme-download')].map(card => card.textContent.includes(GOLD_WAIT))).toEqual([true, false, false]);
+});
 
 test('only cards that can be updated offer it, and payment waits for all six photos', async () => {
   orders = [{ ...ORDER, update: null }];

@@ -268,6 +268,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal(emails.length, 1);
     assert.deepEqual(emails[0].to, ['buyer@example.com']);
     assert.match(emails[0].html, /VIN ending 0001/);
+    assert.match(emails[0].html, /up to 12 hours after your payment, but it is typically quick/);
     assert.doesNotMatch(emails[0].html, new RegExp(VIN));
   });
 

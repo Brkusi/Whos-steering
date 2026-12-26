@@ -187,7 +187,7 @@ export default function OrderConfirmation() {
             </div>
 
             <div style={{ fontSize: 14, color: 'var(--t)', lineHeight: 1.9, marginBottom: 18 }}>
-              {hasThemes && <>Your MMI package: we lock your files to your VIN and email you when they are ready. With Platinum, <Link to="/account">send us your six photos in your account</Link> first if you haven’t yet.<br /></>}
+              {hasThemes && <>Your MMI package: we lock your files to your VIN and email you when they are ready. Gold can take up to 12 hours, but it is typically quick. With Platinum, <Link to="/account">send us your six photos in your account</Link> first if you haven’t yet.<br /></>}
               {!downloadsOnly && <>🛡 Your wheel order is confirmed.<br />
               ⏱ Made-to-order wheels typically take <strong style={{ color: 'var(--w)' }}>3–5 weeks</strong> to build; in-stock wheels do not require a custom build.<br /></>}
               📧 For inquiries contact <a href="mailto:service@whossteering.com" style={{ color: 'var(--y)', textDecoration: 'none' }}>service@whossteering.com</a>
