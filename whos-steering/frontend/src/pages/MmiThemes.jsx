@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
+import MmiRule from '../components/MmiRule';
 import MotionButton from '../components/MotionButton';
 import ThemeSlider from '../components/ThemeSlider';
 import { checkedVin } from '../components/ThemeVinFields';
@@ -266,7 +267,8 @@ function Purchase({ offer, build, tier, cards, setCards }) {
         <ol>{steps.map(([id, text, done]) => <li key={id} className={done ? 'done' : undefined}><a href={`#${id}`}>{text}</a>{done && <span aria-label="done"> ✓</span>}</li>)}</ol>
         <p className="mmi-total"><span>{product.name}</span> <strong>{themeMoney(product.priceCents)}</strong></p>
         {tier === 'platinum' && <div className="mmi-note"><strong>After you pay, send us your six photos in your account.</strong><p>Allow 12–24 business hours from then for your artwork.</p></div>}
-        <dl><dt>MMI software it needs</dt><dd>{offer.softwareText}</dd><dt>Refunds</dt><dd>{offer.refundText}</dd></dl>
+        <dl><dt>MMI software it needs</dt><dd><MmiRule text={offer.softwareText} /></dd></dl>
+        <details><summary>Refund rules</summary><MmiRule text={offer.refundText} /></details>
         <p>Promo codes do not apply to MMI packages.</p>
         {error && <p className="theme-error" role="alert">{error}</p>}
         <button type="button" className="mmi-primary" onClick={add}>Add to cart</button>
@@ -300,7 +302,8 @@ export default function MmiThemes() {
   const set = (key, value) => setBuild(current => ({ ...current, [key]: value }));
   const questions = [
     ['Do I need a replacement screen?', 'No. The software uses your factory MMI display, rotary knob and buttons.'],
-    ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed, and we can correct it.'],
+    ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed. Within 14 days of your order, we correct it at no charge.'],
+    ['Can I get a refund?', <>Yes, if your MMI is not supported and you tell us within 14 days, before you install, or if the install does not finish and we cannot solve it. Once the software is installed in a supported car, the order is automatically ineligible. See <Link to="/refund-policy#mmi-software">the refund rules</Link>.</>],
     ['Can I change themes after I install?', 'Yes. While parked, open Setup MMI, then Themes, to switch without restarting.'],
     ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. V1 updates are included at no additional cost.</>],
     ['How do I upgrade from Gold?', <>Sign in to the account you bought Gold with. Next to your order, you can upgrade for {themeMoney(upgrade.priceCents)}.</>],

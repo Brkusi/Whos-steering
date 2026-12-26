@@ -1,3 +1,4 @@
+import { MMI_REFUND_RULE, MMI_SOFTWARE_RULE } from '../lib/mmiRules';
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { putFile } from '../lib/putFile';
@@ -14,9 +15,10 @@ function ThemeSettings() {
   const [settings, setSettings] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(setSettings, problem => setMessage(problem.message)); }, []);
+  // Filled in until something else was saved.
+  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(found => setSettings({ ...found, refundText: found.refundText || MMI_REFUND_RULE, softwareText: found.softwareText || MMI_SOFTWARE_RULE }), problem => setMessage(problem.message)); }, []);
   if (!settings) return <div className="theme-admin-box"><h2>Sales settings</h2><p role="status">{message || 'Loading…'}</p></div>;
-  const text = (key, label, hint) => <><label htmlFor={`theme-${key}`}>{label}</label><textarea className="fi" id={`theme-${key}`} rows={3} maxLength={1500} placeholder={hint} value={settings[key] || ''} onChange={event => setSettings({ ...settings, [key]: event.target.value })} /></>;
+  const text = (key, label, hint, rows) => <><label htmlFor={`theme-${key}`}>{label}</label><textarea className="fi" id={`theme-${key}`} rows={rows} maxLength={1500} placeholder={hint} value={settings[key] || ''} onChange={event => setSettings({ ...settings, [key]: event.target.value })} /></>;
   async function save(salesOpen) {
     setBusy(true);
     setMessage('');
@@ -45,8 +47,8 @@ function ThemeSettings() {
     {settings.testPayments && <p className="theme-admin-alert">Stripe is in test mode, so no real money is collected.</p>}
     <ul className="theme-ready">{settings.readiness.map(item => <li key={item.label} className={item.ready ? 'yes' : 'no'}>{item.ready ? 'Ready' : 'Missing'}: {item.label}</li>)}</ul>
     <p>Prices: Gold {themeMoney(tiers.gold.priceCents)}, Platinum {themeMoney(tiers.platinum.priceCents)}, Platinum upgrade {themeMoney(upgrade.priceCents)}, card update {themeMoney(update.priceCents)}, SD card {themeMoney(sdCard.priceCents)}, restore card {themeMoney(restoreCard.priceCents)}.</p>
-    {text('refundText', 'Refund rule, shown before payment', 'When can a customer get the money back?')}
-    {text('softwareText', 'MMI software it needs, shown before payment', 'Which MMI software versions does it work with?')}
+    {text('refundText', 'Refund rule, shown before payment', 'When can a customer get the money back?', 12)}
+    {text('softwareText', 'MMI software it needs, shown before payment', 'Which MMI software versions does it work with?', 4)}
     <p style={{ margin: '14px 0 8px' }}>Restore card file, the same for every customer: {settings.restoreFile ? 'uploaded. Customers see it beside each finished order.' : 'not uploaded yet. Choose WhosSteering-Restore-Card.zip.'}</p>
     <label className="btn-outline" style={{ cursor: 'pointer' }}>{settings.restoreFile ? 'Replace the restore card file' : 'Upload the restore card file'}<input type="file" accept=".zip" disabled={busy} onChange={uploadRestore} className="theme-file" /></label>
     <div className="theme-orders-actions" style={{ marginTop: 18 }}>

@@ -1,3 +1,4 @@
+import MmiRule from './MmiRule';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
@@ -91,7 +92,7 @@ export default function ThemeCardUpdate({ order, onClose, onSent }) {
     <label htmlFor={`theme-note-${order.id}`}>{noteLabel}</label>
     <textarea className="fi" id={`theme-note-${order.id}`} rows={3} maxLength={1500} placeholder="New wheels, lowered, black grille…" value={note} onChange={event => setNote(event.target.value)} />
     {product && <div className="theme-card-choices">{cardChoice('sdCard', 'Add a prebuilt SD card', sdCard)}{cardChoice('restoreCard', 'Add a restore card that brings back the original look', restoreCard)}</div>}
-    {product && refundText && <p className="theme-update-refund"><strong>Refunds:</strong> {refundText}</p>}
+    {product && refundText && <details className="theme-update-refund"><summary>Refund rules</summary><MmiRule text={refundText} /></details>}
     <div className="theme-orders-actions">
       <button className="btn" disabled={saving || sending > 0 || missing > 0}>{saving ? 'Saving…' : product ? `Continue to payment, ${themeMoney(product.priceCents)}` : 'Send my photos'}</button>
       {onClose && <button type="button" className="btn-outline" onClick={onClose}>Close</button>}
