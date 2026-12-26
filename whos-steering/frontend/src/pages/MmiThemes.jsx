@@ -170,7 +170,7 @@ function Packages({ tier, setTier }) {
 }
 
 // A looping picture, not a video: phones play it by themselves, also in a battery saving mode.
-// Paused, or on a device that asks for less motion, it shows the car without the animation.
+// Paused, it shows the car without the animation.
 function BootScreen({ build, platinum }) {
   const motion = useMotion();
   const chosen = Boolean(build.car && build.color);
