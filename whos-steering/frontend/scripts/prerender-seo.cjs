@@ -15,7 +15,7 @@ for(const extension of ['.webp','.png','.jpg','.jpeg','.svg'])require.extensions
  const value=Object.values(manifest.files).find(value=>value.startsWith('/static/media/'+basename+'.')&&value.endsWith(path.extname(filename)));
  if(!value)throw new Error('Missing compiled image '+filename);module.exports=value;
 };
-const React=require('react'),{renderToString}=require('react-dom/server'),{StaticRouter}=require('react-router-dom/server');
+const React=require('react'),{renderToString}=require('react-dom/server'),{StaticRouter}=require('react-router-dom');
 const {AuthProvider,CartProvider}=require('../src/context/index.jsx');
 const Nav=require('../src/components/Nav.jsx').default,Footer=require('../src/components/Footer.jsx').default;
 const Home=require('../src/pages/Home.jsx').default,Catalog=require('../src/pages/Catalog.jsx').default,Build=require('../src/pages/BuildStart.jsx').default;
