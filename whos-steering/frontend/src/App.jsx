@@ -4,6 +4,7 @@ import { CartProvider, AuthProvider } from './context';
 import Nav from './components/Nav';
 import Footer from './components/Footer';
 import BrandLoader from './components/BrandLoader';
+import RouteErrorBoundary from './components/RouteErrorBoundary';
 import './index.css';
 import './experience.css';
 import './pages/SeoLanding.css';
@@ -47,6 +48,7 @@ export default function App() {
           <div id="route-content" tabIndex={-1}>
           <RouteExperience />
           <SeoManager />
+          <RouteErrorBoundary>
           <Suspense fallback={<BrandLoader />}>
             <Routes>
               <Route path="/"                   element={<Home />} />
@@ -83,6 +85,7 @@ export default function App() {
               <Route path="*" element={<div className="empty-state"><h1>That page took a wrong turn.</h1><p>Let’s get you back to your next wheel.</p><a className="btn" href="/">Back to the showroom</a></div>} />
             </Routes>
           </Suspense>
+          </RouteErrorBoundary>
           </div>
           <Footer />
         </CartProvider>

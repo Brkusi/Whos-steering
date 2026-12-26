@@ -1,4 +1,5 @@
 require('dotenv').config();
+const { randomUUID } = require('node:crypto');
 const express = require('express');
 const cors    = require('cors');
 const helmet  = require('helmet');
@@ -8,6 +9,23 @@ const pool    = require('./db/pool');
 const app = express();
 // Render forwards client addresses through its edge proxy.
 if (process.env.RENDER) app.set('trust proxy', 1);
+
+app.use((req, res, next) => {
+  const started = process.hrtime.bigint();
+  req.requestId = randomUUID();
+  res.set('X-Request-Id', req.requestId);
+  res.on('finish', () => {
+    if (res.statusCode < 400 && process.env.HTTP_REQUEST_LOGS !== 'true') return;
+    console.info(JSON.stringify({
+      event: 'http_response',
+      requestId: req.requestId,
+      method: req.method,
+      status: res.statusCode,
+      durationMs: Number(process.hrtime.bigint() - started) / 1e6,
+    }));
+  });
+  next();
+});
 
 // ── CORS ──────────────────────────────────────────────────────
 const allowedOrigins = (process.env.FRONTEND_URL || '').split(',').map(value => value.trim()).filter(Boolean);
@@ -110,11 +128,15 @@ app.use(express.json({ limit: '2mb' }));
 app.use(require('./lib/security').sanitizeRequestBody);
 
 // ── Rate limiting ─────────────────────────────────────────────
-app.use('/api/',      rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
-app.use('/api/auth/', rateLimit({ windowMs: 15 * 60 * 1000, max: 20  }));
+const limit = (windowMs, max) => rateLimit({ windowMs, max, standardHeaders: 'draft-7', legacyHeaders: false });
+app.use('/api/', limit(15 * 60 * 1000, 300));
+app.use('/api/auth/', limit(15 * 60 * 1000, 20));
 // Public tracking lookups require email + order number. Keep this endpoint
 // tighter than the general API to discourage automated guessing.
-app.use('/api/orders/track', rateLimit({ windowMs: 15 * 60 * 1000, max: 30 }));
+app.use('/api/orders/track', limit(15 * 60 * 1000, 30));
+app.use(['/api/contact', '/api/newsletter', '/api/waitlist'], limit(15 * 60 * 1000, 15));
+app.use('/api/upload', limit(15 * 60 * 1000, 30));
+app.use('/api/checkout/create-intent', limit(15 * 60 * 1000, 30));
 
 // ── Routes ────────────────────────────────────────────────────
 app.use('/api/waitlist',require('./routes/waitlist'));
@@ -133,7 +155,8 @@ app.use('/api/paypal', require('./routes/paypal'));
 app.use('/api/upload',   require('./routes/upload'));
 
 // ── Health check ──────────────────────────────────────────────
-app.get('/health', (req, res) => res.json({ ok: true }));
+app.get('/health', (_req, res) => res.set('Cache-Control', 'no-store').json({ ok: true }));
+app.use('/api', (_req, res) => res.status(404).json({ error: 'API route not found.' }));
 
 // ── Global error handler ──────────────────────────────────────
 app.use((err, req, res, next) => {
@@ -141,7 +164,11 @@ app.use((err, req, res, next) => {
   console.error(err.stack || err.message);
   if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Image must be 10 MB or smaller' });
   if (err.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'Expected one image in the photo field' });
-  res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
+  const status = Number.isInteger(err.status) && err.status >= 400 && err.status <= 599 ? err.status : 500;
+  res.status(status).json({
+    error: status < 500 ? (err.expose === false ? 'Request could not be processed.' : err.message) : 'Internal server error',
+    requestId: req.requestId,
+  });
 });
 
 const PORT = process.env.PORT || 3001;
