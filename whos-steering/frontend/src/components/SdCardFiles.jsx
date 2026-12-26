@@ -1,9 +1,11 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
+import { INSTALL_PATH } from '../lib/mmiThemes';
 import { canWriteCards, cardContents, cardProblem, eraseCard, readZip, writeCard } from '../lib/sdCard';
 
 // One file of an order: write it to an SD card, or download the zip.
-function CardFile({ label, link, disabled, setBusy }) {
+function CardFile({ label, link, car, disabled, setBusy }) {
   const [step, setStep] = useState(null);
   const [ask, setAsk] = useState(null);
   const getUrl = async () => (await apiFetch(link, { method: 'POST' })).url;
@@ -47,7 +49,8 @@ function CardFile({ label, link, disabled, setBusy }) {
     <strong>{label}</strong>
     <div className="theme-orders-actions">
       {canWriteCards() && <button className="btn" onClick={choose} disabled={disabled} aria-label={`Put the ${label.toLowerCase()} on an SD card`}>Put on SD card</button>}
-      <button className={canWriteCards() ? 'btn-outline' : 'btn'} onClick={download} disabled={disabled} aria-label={`Download the ${label.toLowerCase()} zip`}>Download zip</button>
+      <div className="theme-zip"><button className={canWriteCards() ? 'btn-outline' : 'btn'} onClick={download} disabled={disabled} aria-label={`Download the ${label.toLowerCase()} zip`}>Download zip</button>
+        <Link to={`${INSTALL_PATH}?car=${car}#sd-card`}>How to put this zip on your SD card</Link></div>
     </div>
     {ask && <div className="theme-card-ask" role="alertdialog" aria-label="Erase this card?"><p><strong>This card already has install files on it.</strong> Erase this and continue? {ask.names.join(', ')}</p>
       <div className="theme-orders-actions"><button className="btn" onClick={() => write(ask.card, ask.names)}>Erase and continue</button><button className="btn-outline" onClick={() => setAsk(null)}>Cancel</button></div></div>}
@@ -57,9 +60,9 @@ function CardFile({ label, link, disabled, setBusy }) {
 
 export default function SdCardFiles({ order }) {
   const [busy, setBusy] = useState(false);
-  const file = (label, action) => <CardFile label={label} link={`/api/theme-orders/${order.id}/${action}`} disabled={busy} setBusy={setBusy} />;
+  const file = (label, action) => <CardFile label={label} car={order.car} link={`/api/theme-orders/${order.id}/${action}`} disabled={busy} setBusy={setBusy} />;
   return <div className="theme-files">
-    {!canWriteCards() && <p className="theme-card-note"><strong>Want the files put straight on your SD card?</strong> Open this page in Chrome or Edge on a computer. Brave, Firefox, Safari and phones can’t write to a card. You can still download the zip here and copy the files yourself.</p>}
+    {!canWriteCards() && <p className="theme-card-note"><strong>Want the files put straight on your SD card?</strong> Open this page in Chrome or Edge on a computer. Brave, Firefox, Safari and phones can’t write to a card. You can still download the zip and copy the files yourself. The steps are under each button.</p>}
     {canWriteCards() && <p>Put a card formatted as FAT32 in your computer, press “Put on SD card”, and choose the card itself. We copy and check everything.</p>}
     {order.state === 'ready' && file('Theme', 'download')}
     {order.restoreFile && file('Restore card', 'restore-download')}
