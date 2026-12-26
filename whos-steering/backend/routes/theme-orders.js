@@ -6,10 +6,11 @@ const { authRequired, adminRequired } = require('../middleware/auth');
 const { mailReady } = require('../lib/mail');
 const { sanitizeText } = require('../lib/security');
 const storage = require('../lib/theme-storage');
-const { checkPackage, checkRestoreCard } = require('../lib/theme-package');
+const { checkRestoreCard } = require('../lib/theme-package');
 const themes = require('../lib/theme-orders');
+const { handle, removeFiles, startUpload, checkUpload, release } = require('../lib/theme-release');
+const helper = require('./theme-helper');
 const updates = require('../lib/theme-updates');
-const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
 
 const { reject, transaction } = themes;
@@ -18,17 +19,6 @@ const DOWNLOADS_PER_HOUR = 5;
 // Anyone who could have installed a theme may take it off again, refunded or not.
 const HAD_FILES = "t.state='ready' OR EXISTS(SELECT 1 FROM theme_downloads d WHERE d.theme_order_id=t.id)";
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
-
-// Log the message only: database errors can carry the row, and so the VIN.
-const handle = work => async (req, res) => {
-  try {
-    await themes.initialize();
-    res.set('Cache-Control', 'no-store').json(await work(req));
-  } catch (error) {
-    if (!error.status) console.error('Theme order request failed:', error.message);
-    res.status(error.status || 500).json({ error: error.status ? error.message : 'This did not work. Please try again.' });
-  }
-};
 
 // The login token can be up to 30 days old, so ask the database as well.
 async function currentAdmin(req, res, next) {
@@ -40,10 +30,6 @@ async function currentAdmin(req, res, next) {
     console.error('Admin check failed:', error.message);
     res.status(500).json({ error: 'Unable to check admin access.' });
   }
-}
-
-async function removeFiles(paths) {
-  for (const path of paths) await storage.remove(path).catch(error => console.error('Theme file cleanup failed:', error.message));
 }
 
 router.param('id', (req, res, next, id) => (uuid.test(id) ? next() : res.status(404).json({ error: 'Order not found.' })));
@@ -178,6 +164,7 @@ async function settingsView() {
     softwareText: settings.software_text,
     restoreFile: Boolean(settings.restore_file),
     readiness: await readiness(settings),
+    helper: settings.helper_code_hash ? { createdAt: settings.helper_created_at, usedAt: settings.helper_used_at } : null,
     testPayments: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || ''),
   };
 }
@@ -235,35 +222,32 @@ router.get('/admin/orders', handle(async req => {
      ORDER BY t.created_at ${waiting ? 'ASC' : 'DESC'},t.order_number LIMIT 200`,
     [waiting ? themes.PAID_STATUSES : [...themes.PAID_STATUSES, 'refunded', 'cancelled']]
   );
-  return rows.map(row => {
-    const car = options.cars.find(option => option.id === row.car);
-    return {
-      id: row.id,
-      orderNumber: row.order_number,
-      shopOrder: row.order_id.slice(0, 8).toUpperCase(),
-      detail: themes.themeDetail(row),
-      carZip: `${car.label} (${car.chassis}, ${car.years.replace('–', '-')}) - ${row.color} - ${row.optics}.zip`,
-      platinum: row.platinum,
-      tier: row.tier,
-      sdCard: row.sd_card,
-      restoreCard: row.restore_card,
-      mmiVersion: row.mmi_version,
-      updates: row.updates_number,
-      hasPhotos: Boolean(row.update_photos),
-      photoRequest: row.photo_request,
-      note: row.update_note,
-      vin: row.vin,
-      vinWarning: vinNeedsSecondLook(row.vin),
-      email: row.email,
-      createdAt: row.created_at,
-      state: ['refunded', 'cancelled'].includes(row.order_status) ? 'refunded' : row.state,
-      downloadsStopped: row.downloads_stopped,
-      uploadWaiting: row.upload_checked,
-      downloads: row.downloads,
-      lastDownload: row.last_download,
-      vinChanges: row.vin_changes || [],
-    };
-  });
+  return rows.map(row => ({
+    id: row.id,
+    orderNumber: row.order_number,
+    shopOrder: row.order_id.slice(0, 8).toUpperCase(),
+    detail: themes.themeDetail(row),
+    carZip: themes.carZip(row),
+    platinum: row.platinum,
+    tier: row.tier,
+    sdCard: row.sd_card,
+    restoreCard: row.restore_card,
+    mmiVersion: row.mmi_version,
+    updates: row.updates_number,
+    hasPhotos: Boolean(row.update_photos),
+    photoRequest: row.photo_request,
+    note: row.update_note,
+    vin: row.vin,
+    vinWarning: vinNeedsSecondLook(row.vin),
+    email: row.email,
+    createdAt: row.created_at,
+    state: ['refunded', 'cancelled'].includes(row.order_status) ? 'refunded' : row.state,
+    downloadsStopped: row.downloads_stopped,
+    uploadWaiting: row.upload_checked,
+    downloads: row.downloads,
+    lastDownload: row.last_download,
+    vinChanges: row.vin_changes || [],
+  }));
 }));
 
 const adminAction = work => handle(async req => {
@@ -328,43 +312,17 @@ router.post('/admin/:id/stop-downloads', adminAction(async (client, row, req) =>
   await client.query('UPDATE theme_orders SET downloads_stopped=$2 WHERE id=$1', [row.id, req.body.stopped]);
 }));
 
-router.post('/admin/:id/upload', handle(async req => {
-  const path = `${crypto.randomUUID()}.zip`;
-  const url = await storage.uploadUrl(path);
-  const previous = await transaction(async client => {
-    const row = await themes.lockLine(client, req.params.id);
-    await themes.startPreparing(client, row, req.user.id);
-    await client.query('UPDATE theme_orders SET upload_path=$2,upload_checked=FALSE WHERE id=$1', [row.id, path]);
-    return row.upload_path;
-  });
-  if (previous) await removeFiles([previous]);
-  return { url };
-}));
+router.post('/admin/:id/upload', handle(req => startUpload(req.params.id, req.user.id)));
 
-router.post('/admin/:id/upload/check', handle(async req => {
-  const { rows: [row] } = await pool.query('SELECT order_number,upload_path FROM theme_orders WHERE id=$1', [req.params.id]);
-  if (!row?.upload_path) throw reject(409, 'Upload the zip first.');
-  await checkPackage(await storage.openFile(row.upload_path), row.order_number);
-  const { rowCount } = await pool.query('UPDATE theme_orders SET upload_checked=TRUE WHERE id=$1 AND upload_path=$2', [req.params.id, row.upload_path]);
-  if (!rowCount) throw reject(409, 'The order changed during the upload. Refresh the list and upload again.');
-  return { ok: true };
-}));
+router.post('/admin/:id/upload/check', handle(req => checkUpload(req.params.id)));
 
-router.post('/admin/:id/confirm', adminAction(async (client, row, req) => {
-  themes.requirePaid(row);
-  if (!row.upload_path || !row.upload_checked) throw reject(409, 'Upload the zip first.');
-  if (req.body?.vinLast4 !== row.vin.slice(-4)) throw reject(409, 'The VIN on this order changed. Refresh the list.');
-  await client.query("UPDATE theme_orders SET state='ready',file_path=upload_path,upload_path=NULL,upload_checked=FALSE WHERE id=$1", [row.id]);
-  await client.query('DELETE FROM theme_update_drafts WHERE theme_order_id=$1', [row.updates_id]);
-  await themes.queueEmail(client, row.id, 'ready');
-  const { rowCount: unfinished } = await client.query(
-    `SELECT 1 FROM order_items i LEFT JOIN theme_orders t ON t.order_item_id=i.id
-     WHERE i.order_id=$1 AND t.state IS DISTINCT FROM 'ready' LIMIT 1`, [row.order_id]
-  );
-  // A card is still to be shipped, so that order goes on under Orders.
-  const { rowCount: cards } = await client.query('SELECT 1 FROM theme_orders WHERE order_id=$1 AND (sd_card OR restore_card) LIMIT 1', [row.order_id]);
-  if (!unfinished && !cards) await themes.setOrderStatus(client, row.order_id, ['paid', 'in_build'], 'delivered', 'Theme files are ready to download', req.user.id);
-  return row.file_path ? [row.file_path] : [];
+router.post('/admin/:id/confirm', adminAction((client, row, req) => release(client, row, req.body?.vinLast4, req.user.id)));
+
+router.post('/admin/helper', handle(async req => ({ code: await helper.createCode(req.user.id) })));
+
+router.delete('/admin/helper', handle(async () => {
+  await helper.removeCode();
+  return settingsView();
 }));
 
 module.exports = router;

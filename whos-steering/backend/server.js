@@ -149,6 +149,7 @@ app.use('/api/checkout', require('./routes/checkout'));
 app.use('/api/orders/admin/purchase-notifications', require('./routes/purchase-notifications'));
 app.use('/api/orders',   require('./routes/orders'));
 app.use('/api/theme-orders', require('./routes/theme-orders'));
+app.use('/api/theme-helper', require('./routes/theme-helper').router);
 app.use('/api/payments', require('./routes/payments'));
 app.use('/api/custom-orders', require('./routes/custom-orders'));
 app.use('/api/paypal', require('./routes/paypal'));

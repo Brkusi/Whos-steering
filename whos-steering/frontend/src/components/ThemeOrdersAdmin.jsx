@@ -57,6 +57,46 @@ function ThemeSettings() {
   </div>;
 }
 
+const day = value => new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+
+export function OrderHelper() {
+  const [access, setAccess] = useState(undefined);
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(({ helper }) => setAccess(helper), problem => setMessage(problem.message)); }, []);
+  async function run(work) {
+    setBusy(true);
+    setMessage('');
+    try { await work(); } catch (problem) { setMessage(problem.message); } finally { setBusy(false); }
+  }
+  const connect = () => run(async () => {
+    const made = await post('helper');
+    setCode(made.code);
+    setAccess({ createdAt: new Date().toISOString(), usedAt: null });
+  });
+  const disconnect = () => run(async () => {
+    const { helper } = await apiFetch('/api/theme-orders/admin/helper', { method: 'DELETE' });
+    setCode('');
+    setAccess(helper);
+    setMessage('Disconnected. The old code no longer works.');
+  });
+  return <div className="theme-admin-box">
+    <h2>Order helper on your PC</h2>
+    <p>It locks each Gold order to the VIN on your PC, uploads the zip here and releases it when you say so.</p>
+    {access && !code && <p>Connected since {day(access.createdAt)}. {access.usedAt ? `Last used ${day(access.usedAt)}.` : 'Not used yet.'}</p>}
+    {code && <div className="theme-admin-alert"><label htmlFor="helper-code">Connection code, shown only once. Paste it into the helper on your PC and nowhere else.</label>
+      <input className="fi" id="helper-code" readOnly value={code} onFocus={event => event.target.select()} />
+      <button className="btn-outline" style={{ marginTop: 10 }} onClick={() => navigator.clipboard.writeText(code).then(() => setMessage('Code copied.'), () => setMessage('Select the code and copy it by hand.'))}>Copy code</button></div>}
+    <div className="theme-orders-actions" style={{ marginTop: 14 }}>
+      <button className="btn-outline" disabled={busy || access === undefined} onClick={connect}>{access ? 'Make a new code' : 'Connect the helper'}</button>
+      {access && <button className="btn-outline" disabled={busy} onClick={disconnect}>Disconnect</button>}
+    </div>
+    {access && !code && <p style={{ marginTop: 10 }}>A new code replaces the one your PC uses now.</p>}
+    <p role="status" style={{ marginTop: 12 }}>{message}</p>
+  </div>;
+}
+
 function ThemeAdminOrder({ order, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
@@ -147,12 +187,13 @@ export default function ThemeOrdersAdmin() {
   const load = useCallback(() => apiFetch(`/api/theme-orders/admin/orders${view === 'all' ? '?view=all' : ''}`).then(rows => { setOrders(rows); setError(''); }, problem => setError(problem.message)), [view]);
   useEffect(() => { load(); }, [load]);
   return <div className="theme-admin">
-    <div className="dashboard-heading"><div><p className="eyebrow">Who's Steering / Admin</p><h1>Theme downloads</h1><p>Make each zip with the order tool on your PC, upload it here, then release it.</p></div><button className="btn-outline" onClick={load}>Refresh</button></div>
+    <div className="dashboard-heading"><div><p className="eyebrow">Who's Steering / Admin</p><h1>Theme downloads</h1><p>The order helper on your PC does the Gold orders. For any other order, make the zip with the order tool, upload it here, then release it.</p></div><button className="btn-outline" onClick={load}>Refresh</button></div>
     <div className="theme-orders-actions" role="group" aria-label="Orders to show" style={{ marginBottom: 16 }}>{[['waiting', 'Waiting for a file'], ['all', 'All theme orders']].map(([id, label]) => <button key={id} className={view === id ? 'btn' : 'btn-outline'} aria-pressed={view === id} onClick={() => { setOrders(null); setView(id); }}>{label}</button>)}</div>
     {error && <p className="theme-error" role="alert">{error}</p>}
     {!orders && !error && <p role="status">Loading…</p>}
     {orders?.length === 0 && <p style={{ marginBottom: 26 }}>{view === 'waiting' ? 'Nothing is waiting. New paid orders show up here, oldest first.' : 'No theme orders yet.'}</p>}
     {orders?.map(order => <ThemeAdminOrder key={order.id} order={order} onChanged={load} />)}
+    <OrderHelper />
     <ThemeSettings />
   </div>;
 }
