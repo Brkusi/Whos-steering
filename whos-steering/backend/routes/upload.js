@@ -2,7 +2,7 @@ const router = require('express').Router();
 const multer = require('multer');
 const path = require('path');
 const { createClient } = require('@supabase/supabase-js');
-const { v4: uuidv4 } = require('uuid');
+const { randomUUID } = require('node:crypto');
 
 const MAX_IMAGE_SIZE = 10 * 1024 * 1024;
 const MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
@@ -58,7 +58,7 @@ router.post('/wheel-photo', upload.single('photo'), async (req, res) => {
   if (!imageType || imageType.mime !== req.file.mimetype) {
     return res.status(415).json({ error: 'The uploaded file is not a valid supported image' });
   }
-  const filename = `wheel-photos/${uuidv4()}${imageType.ext}`;
+  const filename = `wheel-photos/${randomUUID()}${imageType.ext}`;
 
   try {
     const { error } = await supabase.storage
