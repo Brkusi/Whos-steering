@@ -1,4 +1,5 @@
 // The switches for the theme page. Everything here is safe to change by hand.
+// The theme pictures are kept by browsers for a day, see netlify.toml.
 
 // Audi's original screens, 800x480, photographed in our own car and straightened.
 // Set originalScreensReady to false to take the slider off the live site.

@@ -20,3 +20,9 @@
   for = "/static/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
+
+# The theme pictures keep their names, so browsers may keep them for a day.
+[[headers]]
+  for = "/mmi-themes/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
