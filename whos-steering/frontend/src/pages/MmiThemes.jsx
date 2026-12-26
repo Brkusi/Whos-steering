@@ -11,7 +11,7 @@ import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
 import { themeProduct } from '../lib/mmiThemePrice';
 import {
   EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, SCREENS, SLIDER_THEMES, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEMES_WAITLIST,
-  THEME_OPTIONS, carImage, orderedCarName, themeAlt, themeCar, themeImage, themeLoop, themeMoney,
+  THEME_OPTIONS, bootImage, carImage, orderedCarName, themeAlt, themeCar, themeImage, themeLoop, themeMoney,
 } from '../lib/mmiThemes';
 import './MmiThemes.css';
 
@@ -44,20 +44,18 @@ function Gallery() {
   const [index, setIndex] = useState(0);
   const [screen, setScreen] = useState('home');
   const [car, setCar] = useState('black-a6');
-  const [playing, setPlaying] = useState(false);
   const theme = THEMES[index];
-  const show = next => { setIndex((next + THEMES.length) % THEMES.length); setPlaying(false); };
-  const canPlay = screen === 'home' && car === 'black-a6';
+  const show = next => setIndex((next + THEMES.length) % THEMES.length);
+  const moving = screen === 'home' && car === 'black-a6' && !reducedMotion;
   return <section id="themes">
     <h2>Explore all <b>18 themes</b></h2>
-    <div className="mmi-choice" role="group" aria-label="Example car">{EXAMPLE_CARS.map(item => <button type="button" key={item.id} aria-pressed={car === item.id} onClick={() => { setCar(item.id); setPlaying(false); }}>{item.label}</button>)}</div>
+    <div className="mmi-choice" role="group" aria-label="Example car">{EXAMPLE_CARS.map(item => <button type="button" key={item.id} aria-pressed={car === item.id} onClick={() => setCar(item.id)}>{item.label}</button>)}</div>
     <div className="mmi-gallery">
       <div>
-        <img className="mmi-screen" src={playing ? themeLoop(theme) : themeImage(theme, screen, car)} alt={themeAlt(theme, screen, car)} width="800" height="480" />
+        <img className="mmi-screen" src={moving ? themeLoop(theme) : themeImage(theme, screen, car)} alt={themeAlt(theme, screen, car)} width="800" height="480" />
         <div className="mmi-choice" role="group" aria-label="Theme screen">
           <button type="button" aria-pressed={screen === 'home'} onClick={() => setScreen('home')}>Home</button>
-          <button type="button" aria-pressed={screen === 'drive-select'} onClick={() => { setScreen('drive-select'); setPlaying(false); }}>Drive Select</button>
-          {canPlay && !reducedMotion && <button type="button" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? 'Pause preview' : 'Play preview'}</button>}
+          <button type="button" aria-pressed={screen === 'drive-select'} onClick={() => setScreen('drive-select')}>Drive Select</button>
         </div>
         <div className="mmi-pager"><button type="button" aria-label="Previous theme" onClick={() => show(index - 1)}>←</button><strong aria-live="polite">{theme.name} · {index + 1} / {THEMES.length}</strong><button type="button" aria-label="Next theme" onClick={() => show(index + 1)}>→</button></div>
         <p className="mmi-theme-text">{theme.text}</p>
@@ -164,6 +162,17 @@ function Packages({ tier, setTier }) {
   </section>;
 }
 
+// Plays by itself and in a loop. Visitors whose device asks for less motion see the car without the animation.
+function BootScreen({ build, platinum }) {
+  const chosen = Boolean(build.car && build.color);
+  const shown = chosen ? build : { car: 'rs6-avant', color: 'Sepang Blue', optics: 'Black optics' };
+  const name = `Audi ${themeCar(shown.car).label} · ${shown.color} · ${shown.optics}`;
+  return <figure className="mmi-boot">
+    <picture key={bootImage(shown)}><source media="(prefers-reduced-motion: reduce)" srcSet={carImage(shown)} /><img src={bootImage(shown)} alt={`Start-up animation with an ${name}`} width="640" height="384" draggable="false" /></picture>
+    <figcaption><strong>{chosen ? 'Your start-up screen' : 'Start-up screen, example'}</strong>{name}{platinum && <span>Shown with our standard picture. Platinum uses your own car.</span>}</figcaption>
+  </figure>;
+}
+
 function Fit({ build, set, platinum }) {
   const result = checkVin(build.vin, build.car);
   const ready = build.car && build.color;
@@ -181,6 +190,7 @@ function Fit({ build, set, platinum }) {
           <p>{platinum ? 'With Platinum, we match the wheels and details to your photos.' : 'Gold shows the standard wheels in the picture.'}</p>
         </div>
         <figure className="mmi-car"><div>{ready ? <img src={carImage(build)} alt={`Front view of an ${name}`} width="1104" height="552" /> : <p>Choose your model and paint to see your Audi.</p>}</div>{ready && <figcaption aria-live="polite">{name}</figcaption>}</figure>
+        <BootScreen build={build} platinum={platinum} />
       </div>
     </div>
     <div className="mmi-two">
@@ -241,6 +251,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
     </section>
     <section id="purchase"><div className="mmi-purchase">
       <h2>Purchase <b>MMI 3G+ software</b></h2>
+      <BootScreen build={build} platinum={tier === 'platinum'} />
       {offer?.open ? <>
         <p><strong>You need a Who’s Steering account for every MMI purchase.</strong> You can create one at checkout.</p>
         <ol>{steps.map(([id, text, done]) => <li key={id} className={done ? 'done' : undefined}><a href={`#${id}`}>{text}</a>{done && <span aria-label="done"> ✓</span>}</li>)}</ol>

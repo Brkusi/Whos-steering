@@ -52,6 +52,8 @@ export const isThemeName = name => THEME_NAMES.some(themeName => name?.startsWit
 export const carImage = ({ car, color, optics }) => `/mmi-themes/cars/${car}/${color.toLowerCase().replace(' metallic', '').replace(/ /g, '-')}/${optics.toLowerCase().replace(' ', '-')}.webp`;
 // The Home screen of the Apex theme with this car, made from the pictures in its download.
 export const orderImage = ({ car, color, optics }) => `/mmi-themes/orders/${[car, color, optics].map(part => part.toLowerCase().replace(/ /g, '-')).join('/')}.webp`;
+// The start-up animation with this car, a looping picture like a GIF, so nothing on the page can stop it.
+export const bootImage = ({ car, color, optics }) => `/mmi-themes/boot/${[car, color, optics].map(part => part.toLowerCase().replace(/ /g, '-')).join('/')}.webp`;
 export const themeCar = id => options.cars.find(car => car.id === id);
 export const themeMoney = cents => `$${(cents / 100).toFixed(2)}`;
 export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.years})`;

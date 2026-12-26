@@ -25,7 +25,6 @@ test('every style opens its exact build route, Back and Escape return it, and ch
  act(()=>root.render(<MemoryRouter future={{v7_startTransition:true,v7_relativeSplatPath:true}}><RevolvingShowroom/></MemoryRouter>));
  expect(host.querySelectorAll('.orbit-belt').length).toBe(1);
  act(()=>host.querySelector('.orbit-belt-window').dispatchEvent(new MouseEvent('mouseover',{bubbles:true})));
- expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('running');
  const animation={currentTime:10000,effect:{getTiming:()=>({duration:100000})}};
  host.querySelector('.orbit-belt').getAnimations=()=>[animation];
  act(()=>host.querySelector('[aria-label="Next wheel in collection"]').click());
@@ -39,7 +38,6 @@ test('every style opens its exact build route, Back and Escape return it, and ch
  act(()=>{pointer('pointerdown',200);pointer('pointermove',100);pointer('pointerup',100);host.querySelector('.orbit-wheel').click();});
  expect(animation.currentTime).toBeCloseTo(10000+100000*100/4200);
  expect(host.querySelector('.orbit-selection')).toBeNull();
- expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('running');
  expect(host.querySelector('.orbit-heading-build').getAttribute('href')).toBe('/build');
  expect(host.querySelector('.orbit-heading-premade').getAttribute('href')).toBe('/catalog');
  expect([...host.querySelectorAll('.orbit-group:first-child .orbit-wheel-fitment')].map(el=>el.textContent)).toEqual(Array(3).fill('All Audi’s 2011+'));
@@ -49,11 +47,9 @@ test('every style opens its exact build route, Back and Escape return it, and ch
   act(()=>host.querySelectorAll('.orbit-picker-option')[index].click());
   expect(host.querySelector('.orbit-selection h2').textContent).toContain(wheelName(wheel));
   expect(host.querySelector('.orbit-build').getAttribute('href')).toBe(`/configure?${new URLSearchParams({brand:wheel.brand,style:wheel.style})}`);
-  expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('paused');
   expect(host.querySelector('[aria-label="Browse wheel collection"]').disabled).toBe(true);
   act(()=> index%2 ? host.querySelector('.orbit-back').dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})) : host.querySelector('.orbit-back').click());
   expect(host.querySelector('.orbit-selection')).toBeNull();
-  expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('running');
  });
  act(()=>picker.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true})));
  expect(document.activeElement).toBe(host.querySelector('.orbit-picker-option'));
@@ -93,15 +89,14 @@ test('R8 studio backdrop is transparent while dark carbon and the white center s
 });
 
 
-test('collection starts playing even when reduced motion is enabled', () => {
+test('nothing pauses the collection, also when reduced motion is enabled', () => {
  const matchMedia = window.matchMedia, original = global.Image;
  window.matchMedia = jest.fn(() => ({matches:true})); global.Image=class {};
  const host=document.createElement('div'); const root=createRoot(host);
  act(()=>root.render(<MemoryRouter><RevolvingShowroom/></MemoryRouter>));
- expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('running');
- expect(host.querySelector('[aria-label="Pause wheel collection"]')).not.toBeNull();
- act(()=>host.querySelector('[aria-label="Pause wheel collection"]').click());
- expect(host.querySelector('.orbit-belt').style.animationPlayState).toBe('paused');
+ expect([...host.querySelectorAll('button')].filter(el=>/pause|play/i.test(el.textContent+el.getAttribute('aria-label')))).toEqual([]);
+ act(()=>host.querySelector('.orbit-wheel').click());
+ expect(host.querySelector('.orbit-belt').style.animationPlayState).not.toBe('paused');
  act(()=>root.unmount()); window.matchMedia=matchMedia; global.Image=original;
 });
 

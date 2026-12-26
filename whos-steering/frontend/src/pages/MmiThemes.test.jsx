@@ -7,7 +7,7 @@ import Checkout from './Checkout';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, carImage } from '../lib/mmiThemes';
+import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
 import { seoForRoute } from '../lib/seoCatalog';
 
@@ -155,4 +155,21 @@ test('the slider moves by keyboard and shows the original Audi screen', async ()
 
 test('both pages are open to search engines', () => {
   [THEMES_PATH, INSTALL_PATH].forEach(path => expect(seoForRoute(path)).toMatchObject({ noindex: false, canonical: `https://whossteering.com${path}/` }));
+});
+
+test('the start-up animation of the chosen car plays without a way to stop it', async () => {
+  const fs = require('fs'), path = require('path');
+  await mount(<MmiThemes />);
+  const inBuy = () => host.querySelector('#purchase .mmi-boot');
+  expect(inBuy().textContent).toContain('example');
+  type(host.querySelector('#mmi-car'), 's8-plus');
+  type(host.querySelector('#mmi-color'), 'Glacier White Metallic');
+  type(host.querySelector('#mmi-optics'), 'Aluminium optics');
+  const wanted = bootImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
+  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(wanted);
+  expect(host.querySelector('video')).toBeNull();
+  expect([...host.querySelectorAll('button')].filter(button => /pause|play/i.test(button.textContent))).toEqual([]);
+  THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics =>
+    expect(fs.existsSync(path.join(__dirname, '../../public', bootImage({ car: car.id, color, optics })))).toBe(true))));
 });

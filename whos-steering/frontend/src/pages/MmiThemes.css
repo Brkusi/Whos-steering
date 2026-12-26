@@ -133,12 +133,21 @@
 .mmi3g .mmi-hint { font-size: 16px; }
 .mmi3g .mmi-hint.wrong { color: #ffb3a2; }
 .mmi-build { margin: 24px 0 28px; padding: clamp(16px, 3vw, 28px); border: 1px solid var(--edge); border-radius: 6px; background: #141414; }
-.mmi-build-layout { display: grid; grid-template-columns: minmax(230px, 1fr) minmax(0, 1.8fr); gap: clamp(16px, 3vw, 32px); align-items: center; }
+.mmi-build-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(16px, 2vw, 24px); align-items: stretch; }
+.mmi-build .mmi-fields { display: grid; grid-column: 1 / -1; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); column-gap: 16px; }
+.mmi-fields p { grid-column: 1 / -1; }
 .mmi-fields p { margin: 0; font-size: 16px; }
 .mmi-car { margin: 0; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; }
-.mmi-car div { display: grid; place-items: center; aspect-ratio: 2; padding: clamp(8px, 2vw, 22px); background: radial-gradient(ellipse at 50% 45%, #574b38, #272624 52%, #131314 82%); }
+.mmi-car div { display: grid; place-items: center; aspect-ratio: 5 / 3; padding: clamp(8px, 2vw, 22px); background: radial-gradient(ellipse at 50% 45%, #574b38, #272624 52%, #131314 82%); }
 .mmi-car img { display: block; width: 100%; height: auto; }
 .mmi-car p { margin: 0; text-align: center; color: #eee; }
+.mmi-boot { max-width: 640px; margin: clamp(16px, 3vw, 28px) auto 0; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #000; }
+.mmi-build .mmi-boot { width: 100%; max-width: none; margin: 0; }
+.mmi-purchase .mmi-boot { margin: 0 0 22px; }
+.mmi-boot img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: contain; pointer-events: none; }
+.mmi-boot figcaption { padding: 12px 16px; text-align: center; border-top: 1px solid #39352c; background: #171717; color: #ccc; }
+.mmi-boot figcaption strong, .mmi-boot figcaption span { display: block; }
+.mmi-boot figcaption strong { color: #fafafa; }
 .mmi-car figcaption { padding: 12px 16px; border-top: 1px solid #39352c; background: #171717; text-align: center; font-weight: 700; }
 
 .mmi-photo-panel, .mmi-purchase { padding: clamp(18px, 4vw, 36px); border: 1px solid #6e5a24; border-radius: 6px; background: linear-gradient(135deg, #211d12, #141414 58%); }
