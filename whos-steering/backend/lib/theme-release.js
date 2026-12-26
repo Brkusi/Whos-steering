@@ -1,4 +1,3 @@
-const crypto = require('node:crypto');
 const pool = require('../db/pool');
 const storage = require('./theme-storage');
 const themes = require('./theme-orders');
@@ -23,7 +22,7 @@ async function removeFiles(paths) {
 
 // The admin page and the order helper share these steps. `allow` can refuse an order.
 async function startUpload(id, adminId, allow = () => {}) {
-  const path = `${crypto.randomUUID()}.zip`;
+  const path = storage.newPath('zip');
   const url = await storage.uploadUrl(path);
   const previous = await transaction(async client => {
     const row = await themes.lockLine(client, id);

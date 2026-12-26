@@ -91,7 +91,8 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   const files = new Map();
   let lastLink;
   stub('../lib/theme-storage', {
-    ensureBucket: async () => {},
+    readiness: async () => [{ label: 'Private file storage', ready: true }],
+    newPath: (extension, folder = '') => `${folder}${require('node:crypto').randomUUID()}.${extension}`,
     uploadUrl: async name => `https://storage.test/upload/${name}`,
     downloadUrl: async (name, seconds, filename) => (lastLink = { name, seconds, filename }, `https://storage.test/${name}`),
     remove: async name => { files.delete(name); },
