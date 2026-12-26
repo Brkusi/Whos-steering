@@ -17,5 +17,18 @@
     { "id": "s8-plus", "label": "S8 plus", "years": "2016–2018", "chassis": "D4", "restart": "hold" }
   ],
   "colors": ["Daytona Gray", "Floret Silver", "Glacier White", "Glacier White Metallic", "Goodwood Green", "Misano Red", "Moonlight Blue", "Moonlight Blue Graphite", "Mythos Black", "Nardo Gray", "Sepang Blue"],
-  "optics": ["Black optics", "Aluminium optics"]
+  "optics": ["Black optics", "Aluminium optics"],
+  "update": {
+    "productType": "mmi-theme-update",
+    "name": "MMI Card Update",
+    "priceCents": 1999,
+    "photos": [
+      { "id": "side", "label": "Side", "help": "The driver's side, straight on." },
+      { "id": "front-corner", "label": "Front corner", "help": "From the driver's side, hood closed." },
+      { "id": "front", "label": "Straight front", "help": "Hood closed." },
+      { "id": "front-hood-open", "label": "Straight front, hood open", "help": "From the same spot as the photo before." },
+      { "id": "front-corner-hood-open", "label": "Front corner, hood open", "help": "From the driver's side." },
+      { "id": "front-wheel", "label": "Front wheel", "help": "A close-up, straight on." }
+    ]
+  }
 }

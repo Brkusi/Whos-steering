@@ -112,7 +112,7 @@ export default function OrderConfirmation() {
     };
   }, [orderId, paymentIntent, isPaypal]); // eslint-disable-line
 
-  const names = order?.items?.filter(Boolean).map(item => item.item_name === THEME_OPTIONS.name) || bought.current.map(isThemeItem);
+  const names = order?.items?.filter(Boolean).map(item => [THEME_OPTIONS.name, THEME_OPTIONS.update.name].includes(item.item_name)) || bought.current.map(isThemeItem);
   const hasThemes = names.includes(true);
   const downloadsOnly = hasThemes && !names.includes(false);
   const success = verification === 'success';

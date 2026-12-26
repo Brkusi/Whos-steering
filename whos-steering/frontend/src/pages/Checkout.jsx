@@ -6,7 +6,7 @@ import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElement
 import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
-import { isThemeItem } from '../lib/mmiThemes';
+import { isThemeItem, isUpdateItem } from '../lib/mmiThemes';
 import ThemeVinFields, { EMPTY_VIN, vinProblem } from '../components/ThemeVinFields';
 import '../components/ThemeOrders.css';
 
@@ -173,19 +173,22 @@ export default function Checkout() {
   const { items, total, setThemePrice } = useCart();
   const themeItems = items.filter(isThemeItem);
   const hasThemes = themeItems.length > 0;
+  // An update uses the car and VIN of the card it updates.
+  const newThemes = themeItems.filter(item => !isUpdateItem(item));
+  const hasNewThemes = newThemes.length > 0;
   const downloadsOnly = hasThemes && themeItems.length === items.length;
   // The VINs live only here, never in the cart or in browser storage.
   const [vins, setVins] = useState({});
   const [vinErrors, setVinErrors] = useState({});
   const [themeOffer, setThemeOffer] = useState(null);
-  const themesClosed = hasThemes && themeOffer?.open === false;
+  const themesClosed = hasNewThemes && themeOffer?.open === false;
   useEffect(() => {
-    if (!hasThemes) return;
+    if (!hasNewThemes) return;
     apiFetch('/api/theme-orders/offer').then(offer => {
       if (offer.open) setThemePrice(offer.priceCents / 100);
       setThemeOffer(offer);
     }, () => setThemeOffer(null));
-  }, [hasThemes, setThemePrice]);
+  }, [hasNewThemes, setThemePrice]);
   const hasCustomWheels = items.some(item => !isThemeItem(item) && item.config?.readyToShip !== true);
   const hasInStockWheels = items.some(item => item.config?.readyToShip === true);
   const { user } = useAuth();
@@ -273,7 +276,7 @@ export default function Checkout() {
     }
     setInfoErrors(e);
     const wrongVins = {};
-    themeItems.forEach(item => {
+    newThemes.forEach(item => {
       const problem = vinProblem(vins[item.cartId] || EMPTY_VIN);
       if (problem) wrongVins[item.cartId] = problem;
     });
@@ -347,14 +350,14 @@ export default function Checkout() {
   };
 
   return (
-    <div className="checkout-page"><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>{downloadsOnly ? 'Enter the VIN of your car and choose how to pay.' : 'Review your build, add your shipping details, and choose how to pay.'}</p></div>
+    <div className="checkout-page"><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>{downloadsOnly ? (hasNewThemes ? 'Enter the VIN of your car and choose how to pay.' : 'Check your details and choose how to pay.') : 'Review your build, add your shipping details, and choose how to pay.'}</p></div>
       <div className="checkout-layout">
 
 
         {/* ── Left: form ── */}
         <div className="checkout-panel">
           {/* Step tabs */}
-          <div className="checkout-steps" aria-label="Checkout progress">{[downloadsOnly?'Your car & contact':'Contact & shipping','Payment'].map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} disabled={i+1>step} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</div>
+          <div className="checkout-steps" aria-label="Checkout progress">{[downloadsOnly?(hasNewThemes?'Your car & contact':'Contact'):'Contact & shipping','Payment'].map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} disabled={i+1>step} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</div>
           {step===1 && paypalAvailable && <div className="checkout-providers" role="group" aria-label="Payment provider"><button className={provider==='stripe'?'ob on':'ob'} aria-pressed={provider==='stripe'} onClick={()=>setProvider('stripe')}>Card, wallets & pay later</button><button className={provider==='paypal'?'ob on':'ob'} aria-pressed={provider==='paypal'} onClick={()=>setProvider('paypal')}>PayPal</button></div>}
           {/* Step 1 — info */}
           {step === 1 && hasThemes && !user && (
@@ -366,11 +369,11 @@ export default function Checkout() {
           )}
           {step === 1 && (!hasThemes || user) && (
             <div className="checkout-step">
-              {themeItems.map(item => <div key={item.cartId} className="theme-checkout-line">
+              {newThemes.map(item => <div key={item.cartId} className="theme-checkout-line">
                 <h2>{item.name}</h2><p>{item.detail}</p>
                 <ThemeVinFields value={vins[item.cartId] || EMPTY_VIN} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
               </div>)}
-              {hasThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><p><strong>MMI software it needs:</strong> {themeOffer.softwareText}</p><p style={{ marginBottom: 0 }}><strong>Refunds:</strong> {themeOffer.refundText}</p></div>}
+              {hasNewThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><p><strong>MMI software it needs:</strong> {themeOffer.softwareText}</p><p style={{ marginBottom: 0 }}><strong>Refunds:</strong> {themeOffer.refundText}</p></div>}
               {themesClosed && <p className="theme-error" role="alert" style={{ marginBottom: 16 }}>The MMI themes are not on sale at the moment. Remove them from your cart to order the rest.</p>}
               <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 28, marginBottom: 24 }}>{downloadsOnly ? 'CONTACT' : 'CONTACT & SHIPPING'}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>

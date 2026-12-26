@@ -1,27 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
+import { putFile } from '../lib/putFile';
 import ThemeVinFields, { EMPTY_VIN, vinProblem } from './ThemeVinFields';
 import './ThemeOrders.css';
 
 const MAX_BYTES = 100 * 1024 * 1024;
 const STATES = { queued: 'Paid, waiting for the file', preparing: 'Being prepared', vin_problem: 'VIN problem, waiting for the customer', ready: 'Ready to download', refunded: 'Refunded' };
 const post = (path, body = {}) => apiFetch(`/api/theme-orders/admin/${path}`, { method: 'POST', body: JSON.stringify(body) });
-
-// The zip goes straight to the private storage, so it needs its own request.
-function putFile(url, file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const request = new XMLHttpRequest();
-    request.open('PUT', url);
-    request.setRequestHeader('content-type', 'application/zip');
-    request.setRequestHeader('cache-control', 'private, max-age=0, no-store');
-    request.upload.onprogress = event => { if (event.lengthComputable) onProgress(event.loaded / event.total); };
-    request.onload = () => (request.status < 300 ? resolve() : reject(new Error(request.status === 413
-      ? 'The storage refused the file because it is too large. The free Supabase plan allows 50 MB per file.'
-      : `The upload failed (${request.status}). Try again.`)));
-    request.onerror = () => reject(new Error('The upload was interrupted. Try again.'));
-    request.send(file);
-  });
-}
 
 function ThemeSettings() {
   const [settings, setSettings] = useState(null);
@@ -65,6 +50,7 @@ function ThemeAdminOrder({ order, onChanged }) {
   const [editing, setEditing] = useState(false);
   const [vin, setVin] = useState(EMPTY_VIN);
   const [vinError, setVinError] = useState('');
+  const [photos, setPhotos] = useState(null);
   const refunded = order.state === 'refunded';
   const request = order.vinChanges.find(change => change.status === 'requested');
   async function run(work, done) {
@@ -89,7 +75,9 @@ function ThemeAdminOrder({ order, onChanged }) {
     run(async () => {
       const { url } = await post(`${order.id}/upload`);
       setProgress(0);
-      await putFile(url, file, setProgress);
+      await putFile(url, file, 'application/zip', setProgress).catch(problem => {
+        throw problem.status === 413 ? new Error('The storage refused the file because it is too large. The free Supabase plan allows 50 MB per file.') : problem;
+      });
       setProgress(1);
       await post(`${order.id}/upload/check`);
     }, 'The zip belongs to this order. Check the details, then release it.');
@@ -102,11 +90,17 @@ function ThemeAdminOrder({ order, onChanged }) {
     if (await run(() => post(`${order.id}/vin`, vin), 'VIN changed. Make a new zip with this VIN.')) { setEditing(false); setVin(EMPTY_VIN); }
   }
   return <article className="theme-admin-order">
-    <h3>Order {order.orderNumber}: {order.detail}</h3>
+    <h3>{order.update ? 'Card update' : 'Order'} {order.orderNumber}: {order.detail}</h3>
     <p>{STATES[order.state] || order.state}{order.downloadsStopped && ', downloads stopped'}. Shop order {order.shopOrder}, {new Date(order.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}, {order.email}</p>
     <p><span className="theme-admin-vin">{order.vin}</span></p>
     {order.vinWarning && <p>The check digit of this VIN does not match. That can be normal for cars from outside North America.</p>}
-    <p>Theme zip to pack: {order.carZip}</p>
+    {order.update ? <div className="theme-admin-alert"><strong>Paid update of {order.update.orderNumber || 'an earlier card'}</strong>
+      <p>{order.update.note ? `The customer changed: ${order.update.note}` : 'The customer left no note.'}</p>
+      <p>Make the theme pictures from the six new photos first, then pack the zip with this order number and VIN.</p>
+      {photos ? <><ul className="theme-admin-links">{photos.map(photo => <li key={photo.label}><a href={photo.url}>{photo.label}</a></li>)}</ul><p>The links work for 10 minutes.</p></>
+        : <button className="btn-outline" disabled={busy} onClick={() => run(async () => setPhotos(await apiFetch(`/api/theme-orders/admin/${order.id}/photos`)))}>Get the photos</button>}</div>
+      : <p>Theme zip to pack: {order.carZip}</p>}
+    {order.platinum && <p className="theme-platinum">Platinum member</p>}
     {order.downloads > 0 && <p>Downloaded {order.downloads} {order.downloads === 1 ? 'time' : 'times'}, last on {new Date(order.lastDownload).toLocaleString('en-US')}</p>}
     {request && !refunded && <div className="theme-admin-alert"><strong>The customer asks for another VIN</strong><p><span className="theme-admin-vin">{request.newVin}</span></p><div className="theme-orders-actions">
       <button className="btn" disabled={busy} onClick={() => run(() => post(`${order.id}/vin-decision`, { changeId: request.id, approve: true }), 'VIN changed. Make the zip with the new VIN.')}>Use the new VIN</button>
@@ -120,6 +114,7 @@ function ThemeAdminOrder({ order, onChanged }) {
       <button className="btn-outline" onClick={() => setEditing(!editing)}>Change the VIN</button>
       <button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/stop-downloads`, { stopped: !order.downloadsStopped }))}>{order.downloadsStopped ? 'Allow downloads' : 'Stop downloads'}</button>
     </div>}
+    <div className="theme-orders-actions"><button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/platinum`, { platinum: !order.platinum }), order.platinum ? 'No longer a platinum member.' : 'Platinum member. The card update now shows in their account once a card is ready.')}>{order.platinum ? 'Remove platinum' : 'Make platinum member'}</button></div>
     {progress !== null && <p>{progress < 1 ? <><progress max="1" value={progress} aria-label="Upload progress" /> {Math.round(progress * 100)}%</> : 'Checking the zip…'}</p>}
     {editing && <form onSubmit={saveVin}><ThemeVinFields value={vin} onChange={setVin} error={vinError} /><div className="theme-orders-actions"><button className="btn" disabled={busy}>Save the new VIN</button></div></form>}
     {message && <p role="status">{message}</p>}

@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool   = require('../db/pool');
 const { safeHttpUrl } = require('../lib/security');
 
-const isThemeItem = item => item.config?.productType === 'mmi-theme';
+const isThemeItem = item => ['mmi-theme', 'mmi-theme-update'].includes(item.config?.productType);
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
 
 const PROMO_CODES = Object.freeze({
@@ -303,12 +303,12 @@ router.post('/create-intent', async (req, res) => {
       const cfg = item.config || {};
       const themeLine = themeCheckout?.lines.get(item);
       if (themeLine) {
-        totalCents += themeCheckout.priceCents;
+        totalCents += themeLine.priceCents;
         savedConfigs.push({
           configId: null,
-          amountCents: themeCheckout.priceCents,
+          amountCents: themeLine.priceCents,
           quantity: 1,
-          name: require('../../frontend/src/lib/mmiThemeOptions.json').name,
+          name: themeLine.name,
           detail: require('../lib/theme-orders').themeDetail(themeLine),
           themeLine,
         });

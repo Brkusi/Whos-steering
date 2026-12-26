@@ -20,6 +20,7 @@ export default function PrivacyPolicy() {
           <p><strong style={{ color: 'var(--w)' }}>Customer Support Information</strong> — Any information you provide when contacting us for support, including wheel photos or vehicle details needed for production.</p>
           <p><strong style={{ color: 'var(--w)' }}>Wheel Photos</strong> — If required for fitment verification, photos you upload of your current steering wheel components are used solely for manufacturing purposes and are not shared with third parties.</p>
           <p><strong style={{ color: 'var(--w)' }}>Vehicle Identification Number (VIN)</strong> — Collected only when you order an Audi MMI theme download. We use it to lock your files to your car and keep it with your order. We do not share it with payment providers or advertising networks.</p>
+          <p><strong style={{ color: 'var(--w)' }}>Photos of your car</strong> — Collected only when you send them for an MMI card update. We use them to make your files and keep them with your order in private storage. Location data is removed before they are sent. Ask us if you want them deleted.</p>
         </Legal>
 
         <Legal h="HOW WE USE YOUR INFORMATION">

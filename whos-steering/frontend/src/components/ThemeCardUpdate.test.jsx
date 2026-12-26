@@ -1,0 +1,73 @@
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import ThemeDownloads from './ThemeDownloads';
+import Checkout from '../pages/Checkout';
+import { apiFetch } from '../lib/api';
+import { AuthProvider, CartProvider } from '../context';
+import { THEME_OPTIONS } from '../lib/mmiThemes';
+
+jest.mock('../lib/api', () => ({ apiFetch: jest.fn(), authToken: () => global.sessionStorage.getItem('ws_token'), warmAccountService: jest.fn() }));
+jest.mock('@stripe/stripe-js', () => ({ loadStripe: jest.fn() }));
+
+const ALL = THEME_OPTIONS.update.photos.map(photo => photo.id);
+const ORDER = { id: 'card-1', orderNumber: 'WS-1-1', detail: 'A6, Mythos Black', car: 'a6', vinLast4: '0001', state: 'ready', update: { note: '', photos: ALL, refundText: 'Test refund rule' } };
+let root, host, orders;
+
+beforeEach(() => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  host = document.body.appendChild(document.createElement('div'));
+  root = createRoot(host);
+  sessionStorage.clear();
+  apiFetch.mockImplementation(path => (path === '/api/theme-orders/my' ? Promise.resolve(orders)
+    : path.endsWith('/update') ? Promise.resolve({ ok: true })
+      : path === '/api/auth/me' ? Promise.resolve({ email: 'buyer@example.com' }) : Promise.reject(new Error('offline'))));
+});
+afterEach(() => { act(() => root.unmount()); host.remove(); });
+
+async function mount(element) {
+  await act(async () => { root.render(<MemoryRouter><AuthProvider><CartProvider>{element}</CartProvider></AuthProvider></MemoryRouter>); });
+}
+const button = text => [...host.querySelectorAll('button')].find(item => item.textContent.includes(text));
+const click = item => act(async () => { item.click(); });
+
+test('only cards that can be updated offer it, and payment waits for all six photos', async () => {
+  orders = [{ ...ORDER, update: null }];
+  await mount(<ThemeDownloads />);
+  expect(button('Update my most recent card')).toBeUndefined();
+  act(() => root.unmount());
+  root = createRoot(host);
+  orders = [{ ...ORDER, update: { ...ORDER.update, photos: ALL.slice(1) } }];
+  await mount(<ThemeDownloads />);
+  await click(button('Update my most recent card, $19.99'));
+  expect(host.querySelectorAll('.theme-photo')).toHaveLength(6);
+  expect(host.textContent).toContain('1 photo still missing.');
+  expect(host.textContent).toContain('Test refund rule');
+  expect(button('Continue to payment').disabled).toBe(true);
+});
+
+test('the update goes into the cart once at its own price', async () => {
+  orders = [ORDER];
+  await mount(<ThemeDownloads />);
+  await click(button('Update my most recent card'));
+  await click(button('Continue to payment'));
+  act(() => root.unmount());
+  root = createRoot(host);
+  await mount(<ThemeDownloads />);
+  await click(button('Update my most recent card'));
+  await click(button('Continue to payment'));
+  const cart = JSON.parse(sessionStorage.getItem('ws_cart'));
+  expect(cart).toHaveLength(1);
+  expect(cart[0]).toMatchObject({ price: 19.99, config: { productType: 'mmi-theme-update', themeOrderId: 'card-1' } });
+});
+
+test('checkout of an update asks for no VIN and no shipping address, and fixes an old price', async () => {
+  sessionStorage.setItem('ws_token', 'token');
+  sessionStorage.setItem('ws_cart', JSON.stringify([{ cartId: 1, name: 'MMI Card Update', detail: '', price: 1, quantity: 1, config: { productType: 'mmi-theme-update', themeOrderId: 'card-1' } }]));
+  await mount(<Checkout />);
+  expect(host.querySelector('#checkout-email')).not.toBeNull();
+  expect(host.querySelector('.theme-vin')).toBeNull();
+  expect(host.querySelector('#checkout-address1')).toBeNull();
+  expect(host.textContent).toContain('$19.99');
+  expect(apiFetch).not.toHaveBeenCalledWith('/api/theme-orders/offer');
+});
