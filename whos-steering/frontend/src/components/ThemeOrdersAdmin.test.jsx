@@ -21,3 +21,19 @@ test('the connection code of the order helper is shown once and can be ended', a
   expect(box.textContent).toContain('no longer works');
   await act(async () => root.unmount());
 });
+
+test('a test order can be made and removed', async () => {
+  global.IS_REACT_ACT_ENVIRONMENT = true;
+  apiFetch.mockImplementation(async (path, { method } = {}) => ({ helper: null, testOrder: method === 'POST' ? 'WS-1-1' : null }));
+  const box = document.createElement('div');
+  const root = createRoot(box);
+  const button = name => [...box.querySelectorAll('button')].find(item => item.textContent === name);
+  const onChanged = jest.fn();
+  await act(async () => root.render(<OrderHelper onChanged={onChanged} />));
+  await act(async () => button('Make a test order').click());
+  expect(box.textContent).toContain('Test order WS-1-1 is ready');
+  await act(async () => button('Remove the test order').click());
+  expect(box.textContent).toContain('files are gone');
+  expect(onChanged).toHaveBeenCalledTimes(2);
+  await act(async () => root.unmount());
+});

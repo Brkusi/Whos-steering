@@ -575,6 +575,31 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.doesNotMatch(logged.join('\n'), new RegExp(`${VIN}|${sameEnd}|${code}`));
   });
 
+  await t.test('an admin can make one free test order and remove it without a trace', async () => {
+    await pool.query("UPDATE theme_orders SET state='ready' WHERE state<>'ready'");
+    const testOrder = (method, token = admin) => call(method, '/api/theme-orders/admin/test-order', token, method === 'POST' ? {} : undefined);
+    const count = async () => (await pool.query('SELECT (SELECT count(*)::int FROM orders) AS orders,(SELECT count(*)::int FROM theme_orders) AS lines')).rows[0];
+    const before = await count();
+    const filesBefore = files.size;
+    assert.equal((await testOrder('POST', buyer)).status, 403);
+    assert.equal((await testOrder('DELETE', buyer)).status, 403);
+    const { body: { testOrder: number } } = await testOrder('POST');
+    assert.match(number, /^WS-\d+-1$/);
+    assert.equal((await testOrder('POST')).status, 409);
+    const { body: { code } } = await call('POST', '/api/theme-orders/admin/helper', admin, {});
+    const [row] = (await call('GET', '/api/theme-helper/orders', code)).body;
+    assert.deepEqual([row.orderNumber, row.vinLast4], [number, '0000']);
+    assert.match(row.detail, /^TEST ORDER/);
+    assert.equal((await deliver(row)).status, 200);
+    await flushEmails();
+    assert.deepEqual(emails.at(-1).to, ['admin@example.com']);
+    assert.equal((await call('POST', `/api/theme-orders/${row.id}/download`, admin)).status, 200);
+    assert.equal((await pool.query("SELECT 1 FROM purchase_notification_queue q JOIN theme_orders t ON t.order_id=q.order_id WHERE t.is_test")).rowCount, 0);
+    assert.equal((await testOrder('DELETE')).body.testOrder, null);
+    assert.deepEqual(await count(), before);
+    assert.equal(files.size, filesBefore);
+  });
+
   await t.test('cancelling before work starts still works', async () => {
     const [item] = await buy();
     assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 200);

@@ -164,6 +164,7 @@ async function settingsView() {
     softwareText: settings.software_text,
     restoreFile: Boolean(settings.restore_file),
     readiness: await readiness(settings),
+    testOrder: (await pool.query('SELECT order_number FROM theme_orders WHERE is_test')).rows[0]?.order_number || null,
     helper: settings.helper_code_hash ? { createdAt: settings.helper_created_at, usedAt: settings.helper_used_at } : null,
     testPayments: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || ''),
   };
@@ -322,6 +323,35 @@ router.post('/admin/helper', handle(async req => ({ code: await helper.createCod
 
 router.delete('/admin/helper', handle(async () => {
   await helper.removeCode();
+  return settingsView();
+}));
+
+// A made-up VIN, so a file from a test order installs in no car.
+const TEST_LINE = { tier: 'gold', sdCard: false, restoreCard: false, car: 'a6', color: 'Daytona Gray', optics: 'Black optics', mmiVersion: 'Test', vin: 'WAUZZZ4G1DN000000' };
+
+router.post('/admin/test-order', handle(async req => {
+  await transaction(async client => {
+    await client.query('LOCK TABLE theme_orders IN SHARE ROW EXCLUSIVE MODE');
+    if ((await client.query('SELECT 1 FROM theme_orders WHERE is_test')).rowCount) throw reject(409, 'There is already a test order. Remove it first.');
+    const { rows: [order] } = await client.query(
+      "INSERT INTO orders(customer_id,status,subtotal,total,notes) VALUES($1,'paid',0,0,'Test order, nothing was paid') RETURNING id", [req.user.id]
+    );
+    const { rows: [item] } = await client.query(
+      "INSERT INTO order_items(order_id,item_name,unit_price,quantity,line_total) VALUES($1,'TEST ORDER: Audi MMI theme',0,1,0) RETURNING id", [order.id]
+    );
+    await themes.saveLines(client, order.id, [{ ...TEST_LINE, orderItemId: item.id }]);
+    await client.query('UPDATE theme_orders SET is_test=TRUE WHERE order_id=$1', [order.id]);
+  });
+  return settingsView();
+}));
+
+router.delete('/admin/test-order', handle(async () => {
+  const files = await transaction(async client => {
+    const { rows } = await client.query('SELECT order_id,file_path,upload_path FROM theme_orders WHERE is_test FOR UPDATE');
+    await client.query('DELETE FROM orders WHERE id=ANY($1)', [rows.map(row => row.order_id)]);
+    return rows.flatMap(row => [row.file_path, row.upload_path]).filter(Boolean);
+  });
+  await removeFiles(files);
   return settingsView();
 }));
 
