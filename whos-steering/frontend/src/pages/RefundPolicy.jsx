@@ -1,16 +1,22 @@
 import { useEffect } from 'react';
+import { useLocation } from 'react-router-dom';
+import MmiRule from '../components/MmiRule';
+import { MMI_REFUND_RULE } from '../lib/mmiRules';
+import { useHashScroll } from '../lib/useHashScroll';
 
 export default function RefundPolicy() {
-  useEffect(() => { window.scrollTo(0, 0); }, []);
+  const { hash } = useLocation();
+  useEffect(() => { if (!hash) window.scrollTo(0, 0); }, [hash]);
+  useHashScroll();
   return (
     <div style={{ paddingTop: 120, minHeight: '100vh', background: 'var(--d)' }}>
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '48px 24px 80px' }}>
         <div style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--y)', marginBottom: 10 }}>LEGAL</div>
         <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 52, marginBottom: 8 }}>RETURN & REFUND POLICY</div>
-        <div style={{ fontSize: 14, color: 'var(--t)', marginBottom: 40, borderBottom: '1px solid var(--b)', paddingBottom: 24 }}>Last updated: August 17, 2026</div>
+        <div style={{ fontSize: 14, color: 'var(--t)', marginBottom: 40, borderBottom: '1px solid var(--b)', paddingBottom: 24 }}>Last updated: December 26, 2026</div>
 
         <div style={{ padding: '16px 20px', background: 'rgba(232,184,0,.06)', border: '1px solid rgba(232,184,0,.3)', marginBottom: 40, fontSize: 14, color: 'var(--w)', lineHeight: 1.7 }}>
-          ⚠️ All Who's Steering products are <strong>custom-built to order</strong>. Because each wheel is individually crafted to your specifications, our return and refund policy reflects the nature of bespoke manufacturing.
+          ⚠️ Except for the <a href="#mmi-software" style={{ color: 'var(--y)' }}>Audi MMI software</a>, all Who's Steering products are <strong>custom-built to order</strong>. Because each wheel is individually crafted to your specifications, our return and refund policy reflects the nature of bespoke manufacturing.
         </div>
 
         <Legal h="NO RETURNS ON CUSTOM ORDERS">
@@ -45,6 +51,11 @@ export default function RefundPolicy() {
           <p>In the rare event that your wheel arrives damaged due to shipping, contact us within <strong style={{ color: 'var(--w)' }}>48 hours of delivery</strong> with photos of the damage and packaging. We will work with the carrier to file a claim and arrange a replacement.</p>
         </Legal>
 
+        <Legal h="AUDI MMI 3G+ SOFTWARE" id="mmi-software">
+          <p>These rules are for the Audi MMI packages, upgrades and updates only.</p>
+          <MmiRule text={MMI_REFUND_RULE} />
+        </Legal>
+
         <Legal h="REFUND PROCESS">
           <p>
             Where a refund is approved (including an eligible pre-production cancellation or a valid warranty/damage claim),
@@ -62,9 +73,9 @@ export default function RefundPolicy() {
   );
 }
 
-function Legal({ h, children }) {
+function Legal({ h, id, children }) {
   return (
-    <div style={{ marginBottom: 40 }}>
+    <div id={id} style={{ marginBottom: 40 }}>
       <div style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--y)', textTransform: 'uppercase', marginBottom: 12 }}>{h}</div>
       <div style={{ fontSize: 14, color: 'var(--t)', lineHeight: 1.9 }}>{children}</div>
     </div>

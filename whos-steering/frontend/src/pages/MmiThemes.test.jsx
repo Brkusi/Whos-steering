@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router-dom';
 import MmiThemes from './MmiThemes';
 import MmiInstall from './MmiInstall';
 import Checkout from './Checkout';
+import RefundPolicy from './RefundPolicy';
+import { MMI_REFUND_RULE } from '../lib/mmiRules';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
@@ -164,6 +166,13 @@ test('the slider moves by keyboard and shows the original Audi screen', async ()
   key('End');
   expect(host.querySelector('.theme-slider').style.getPropertyValue('--pos')).toBe('100%');
   if (originalScreensReady) expect(host.querySelector('img[alt="Original Audi Home screen"]')).not.toBeNull();
+});
+
+test('the refund page shows the rules for the MMI software, short enough for Admin', async () => {
+  expect(MMI_REFUND_RULE.length).toBeLessThanOrEqual(1500);
+  await mount(<RefundPolicy />, '/refund-policy');
+  expect(host.querySelector('#mmi-software').textContent).toContain('install-log.txt');
+  expect([...host.querySelectorAll('#mmi-software strong')].map(item => item.textContent)).toContain('The VIN on your order is wrong');
 });
 
 test('both pages are open to search engines', () => {

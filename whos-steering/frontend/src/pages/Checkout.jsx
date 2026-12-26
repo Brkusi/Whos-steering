@@ -1,3 +1,4 @@
+import MmiRule from '../components/MmiRule';
 import SalesTools, {trackSales} from '../components/SalesTools';
 import { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
@@ -374,7 +375,7 @@ export default function Checkout() {
                 <h2>{item.name}</h2><p>{item.detail}</p>
                 <ThemeVinFields value={vinOf(item)} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
               </div>)}
-              {hasNewThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><p><strong>MMI software it needs:</strong> {themeOffer.softwareText}</p><p style={{ marginBottom: 0 }}><strong>Refunds:</strong> {themeOffer.refundText}</p></div>}
+              {hasNewThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><h3>MMI software it needs</h3><MmiRule text={themeOffer.softwareText} /><h3>Refunds</h3><MmiRule text={themeOffer.refundText} /></div>}
               {themesClosed && <p className="theme-error" role="alert" style={{ marginBottom: 16 }}>The MMI themes are not on sale at the moment. Remove them from your cart to order the rest.</p>}
               <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 28, marginBottom: 24 }}>{downloadsOnly ? 'CONTACT' : 'CONTACT & SHIPPING'}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
