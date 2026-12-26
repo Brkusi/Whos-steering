@@ -56,26 +56,28 @@ async function createOrder(orderId, total, shipping) {
           currency_code: 'USD',
           value: total
         },
-        shipping: {
-          name: {
-            full_name: shipping.name
-          },
-          address: {
-            address_line_1: shipping.address1,
-            address_line_2: shipping.address2 || undefined,
-            admin_area_2: shipping.city,
-            admin_area_1: shipping.state,
-            postal_code: shipping.zip,
-            country_code: shipping.country
+        ...(shipping ? {
+          shipping: {
+            name: {
+              full_name: shipping.name
+            },
+            address: {
+              address_line_1: shipping.address1,
+              address_line_2: shipping.address2 || undefined,
+              admin_area_2: shipping.city,
+              admin_area_1: shipping.state,
+              postal_code: shipping.zip,
+              country_code: shipping.country
+            }
           }
-        }
+        } : {})
       }],
       payment_source: {
         paypal: {
           experience_context: {
             brand_name: "Who's Steering",
             user_action: 'PAY_NOW',
-            shipping_preference: 'SET_PROVIDED_ADDRESS',
+            shipping_preference: shipping ? 'SET_PROVIDED_ADDRESS' : 'NO_SHIPPING',
             return_url: `${origin}/order-confirmation?provider=paypal&orderId=${orderId}`,
             cancel_url: `${origin}/checkout?paypal=cancelled`
           }

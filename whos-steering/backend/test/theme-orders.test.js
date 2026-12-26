@@ -1,0 +1,375 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const zlib = require('node:zlib');
+const { normalizeVin, isAudiVin, vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
+const { checkPackage } = require('../lib/theme-package');
+
+// Made-up VINs. The second has a check digit that does not fit.
+const VIN = 'WAUZZZ4G1DN000001';
+const OTHER_VIN = 'WUAZZZ4G2EN000002';
+
+function zip(files, { method = 8 } = {}) {
+  const parts = [];
+  const directory = [];
+  let offset = 0;
+  for (const [name, content] of Object.entries(files)) {
+    const body = method === 8 ? zlib.deflateRawSync(content) : Buffer.from(content);
+    const local = Buffer.alloc(30);
+    local.writeUInt32LE(0x04034b50, 0);
+    local.writeUInt16LE(method, 8);
+    local.writeUInt32LE(body.length, 18);
+    local.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(body.length, 20);
+    central.writeUInt16LE(name.length, 28);
+    central.writeUInt32LE(offset, 42);
+    parts.push(local, Buffer.from(name), body);
+    directory.push(central, Buffer.from(name));
+    offset += 30 + name.length + body.length;
+  }
+  const list = Buffer.concat(directory);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt32LE(list.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...parts, list, end]);
+}
+function pack(order) {
+  const head = Buffer.from(`order=${order}\nsalt=00\n`);
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(head.length);
+  return Buffer.concat([Buffer.from('WSPACK02'), length, head, require('node:crypto').randomBytes(200000)]);
+}
+const orderZip = (order, prefix = '', extra = {}, settings) =>
+  zip({ [`${prefix}run.sh`]: 'x', [`${prefix}ws.pub`]: 'x', [`${prefix}themes.wspack`]: pack(order), ...extra }, settings);
+const asFile = buffer => ({ size: buffer.length, read: async (start, length) => buffer.subarray(start, start + length) });
+
+test('VIN rule accepts Audi VINs only and treats the check digit as a hint', () => {
+  assert.equal(normalizeVin(' wauzzz4g1-dn 000001 '), VIN);
+  assert.equal(isAudiVin(VIN), true);
+  for (const bad of ['WAUZZZ4G1DN00001', 'WAUZZZ4G1DN00000A', 'WAUZZZ4G1DI000001', 'WBAZZZ4G1DN000001', '']) assert.equal(isAudiVin(bad), false);
+  const fitting = [...'0123456789X'].map(digit => `WAU2GAFC${digit}DN000001`).filter(vin => !vinNeedsSecondLook(vin));
+  assert.equal(fitting.length, 1);
+  assert.equal(vinNeedsSecondLook('WAUZZZ4GZDN000001'), false);
+});
+
+test('package check accepts only the finished package of this order', async () => {
+  await checkPackage(asFile(orderZip('WS-1001-1')), 'WS-1001-1');
+  await checkPackage(asFile(orderZip('WS-1001-1', '', {}, { method: 0 })), 'WS-1001-1');
+  await assert.rejects(checkPackage(asFile(orderZip('WS-1002-1')), 'WS-1001-1'), /made for order WS-1002-1/);
+  await assert.rejects(checkPackage(asFile(orderZip('WS-1001-1', 'folder/')), 'WS-1001-1'), /inside a folder/);
+  await assert.rejects(checkPackage(asFile(orderZip('WS-1001-1', '', { 'master.pem': 'x' })), 'WS-1001-1'), /master key/);
+  await assert.rejects(checkPackage(asFile(zip({ 'manifest.txt': 'x' })), 'WS-1001-1'), /not a finished order package/);
+  await assert.rejects(checkPackage(asFile(Buffer.from('not a zip')), 'WS-1001-1'), /not a complete zip/);
+});
+
+// Needs an empty throwaway PostgreSQL database.
+test('theme orders from checkout to download', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL is not set' }, async t => {
+  Object.assign(process.env, {
+    DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
+    STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYPAL_ENABLED: 'true', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', PAYPAL_WEBHOOK_ID: 'x',
+    SUPABASE_URL: 'http://localhost:1', SUPABASE_SERVICE_KEY: 'x',
+  });
+  delete process.env.NODE_ENV;
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const stub = (name, exports) => { require.cache[require.resolve(name)] = { id: name, loaded: true, exports }; };
+
+  const files = new Map();
+  let lastLink;
+  stub('../lib/theme-storage', {
+    ensureBucket: async () => {},
+    uploadUrl: async name => `https://storage.test/upload/${name}`,
+    downloadUrl: async (name, seconds, filename) => (lastLink = { name, seconds, filename }, `https://storage.test/${name}`),
+    remove: async name => { files.delete(name); },
+    openFile: async name => asFile(files.get(name)),
+  });
+  const realStripe = require('stripe');
+  const intents = new Map();
+  let refunds = 0;
+  stub('stripe', () => ({
+    webhooks: realStripe('sk_test_x').webhooks,
+    paymentIntents: {
+      create: async args => {
+        const intent = { id: `pi_${intents.size + 1}`, client_secret: 'secret', status: 'requires_payment_method', ...args };
+        intents.set(intent.id, intent);
+        return intent;
+      },
+      retrieve: async id => intents.get(id),
+    },
+    refunds: { create: async () => ({ id: `re_${++refunds}`, amount: 1, status: 'succeeded' }) },
+  }));
+
+  const emails = [];
+  const paypalOrders = new Map();
+  let paypalSignature = 'SUCCESS';
+  const realFetch = global.fetch;
+  global.fetch = async (url, init = {}) => {
+    const target = String(url);
+    const answer = body => new Response(JSON.stringify(body), { status: 200 });
+    if (target.includes('api.resend.com')) {
+      if (!emails.some(mail => mail.key === init.headers['Idempotency-Key'])) emails.push({ key: init.headers['Idempotency-Key'], ...JSON.parse(init.body) });
+      return answer({ id: 'mail' });
+    }
+    if (!target.includes('paypal.com')) return realFetch(url, init);
+    if (target.endsWith('/token')) return answer({ access_token: 'x' });
+    if (target.includes('verify-webhook-signature')) return answer({ verification_status: paypalSignature });
+    if (init.method === 'POST') {
+      const order = { id: `PP${paypalOrders.size + 1}`, status: 'CREATED', ...JSON.parse(init.body), links: [{ rel: 'payer-action', href: 'https://paypal.test' }] };
+      paypalOrders.set(order.id, order);
+      return answer(order);
+    }
+    return answer(paypalOrders.get(target.split('/').pop()));
+  };
+
+  const pool = require('../db/pool');
+  const migration = name => fs.readFileSync(path.join(__dirname, '../db', name), 'utf8');
+  await pool.query('DROP SCHEMA public CASCADE; CREATE SCHEMA public');
+  await pool.query(migration('schema.sql'));
+  await pool.query(migration('migrations/2026-09-07_payment_center.sql'));
+  const logged = [];
+  t.mock.method(console, 'error', (...args) => logged.push(args.map(String).join(' ')));
+  const server = require('../server');
+  const themes = require('../lib/theme-orders');
+  await themes.initialize();
+  await require('../lib/sales').initialize();
+  t.after(async () => {
+    global.fetch = realFetch;
+    server.close();
+    server.closeAllConnections();
+    setTimeout(() => pool.end(), 100);
+  });
+
+  const jwt = require('jsonwebtoken');
+  async function person(email, isAdmin = false) {
+    const { rows: [row] } = await pool.query('INSERT INTO customers(email,is_admin) VALUES($1,$2) RETURNING id', [email, isAdmin]);
+    return jwt.sign({ id: row.id, email, isAdmin }, 'test');
+  }
+  const buyer = await person('buyer@example.com');
+  const stranger = await person('stranger@example.com');
+  const admin = await person('admin@example.com', true);
+  const { rows: [exAdmin] } = await pool.query("INSERT INTO customers(email) VALUES('former@example.com') RETURNING id");
+  const formerAdmin = jwt.sign({ id: exAdmin.id, isAdmin: true }, 'test');
+
+  async function call(method, url, token, body, headers = {}) {
+    const response = await fetch(`http://localhost:3987${url}`, {
+      method,
+      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      body: typeof body === 'string' ? body : body && JSON.stringify(body),
+    });
+    return { status: response.status, body: await response.json() };
+  }
+  const line = (changes = {}) => ({
+    name: 'Theme', price: 199, quantity: 1, config: { productType: 'mmi-theme', car: 'a6', color: 'Mythos Black', optics: 'Black optics' },
+    vin: VIN, vinRepeat: VIN, vinConfirmed: true, ...changes,
+  });
+  const checkout = (token, cartItems, extra = {}) => call('POST', '/api/checkout/create-intent', token, { cartItems, customer: { email: 'typed@example.com' }, ...extra });
+  async function webhook(intentId, changes = {}) {
+    const intent = intents.get(intentId);
+    const payload = JSON.stringify({ type: 'payment_intent.succeeded', data: { object: { ...intent, status: 'succeeded', latest_charge: 'ch', amount_received: intent.amount, ...changes } } });
+    return call('POST', '/api/checkout/webhook', null, payload, { 'stripe-signature': realStripe('sk_test_x').webhooks.generateTestHeaderString({ payload, secret: 'whsec_test' }) });
+  }
+  const mine = async (token = buyer) => (await call('GET', '/api/theme-orders/my', token)).body;
+  const act = (id, action, body, token = admin) => call('POST', `/api/theme-orders/admin/${id}/${action}`, token, body || {});
+  const flushEmails = async () => { while (await themes.deliverNext()); };
+  async function buy(...lines) {
+    const result = await checkout(buyer, lines.length ? lines : [line()]);
+    assert.equal(result.status, 200, JSON.stringify(result.body));
+    assert.equal((await webhook(`pi_${intents.size}`)).status, 200);
+    return (await mine()).filter(item => item.orderId === result.body.orderId);
+  }
+  async function deliver(item, content = orderZip(item.orderNumber)) {
+    const upload = await act(item.id, 'upload');
+    assert.equal(upload.status, 200, JSON.stringify(upload.body));
+    files.set(upload.body.url.split('/').pop(), content);
+    const check = await act(item.id, 'upload/check');
+    return check.status === 200 ? act(item.id, 'confirm', { vinLast4: item.vinLast4 }) : check;
+  }
+
+  await t.test('sales stay closed until everything is filled in', async () => {
+    assert.deepEqual((await call('GET', '/api/theme-orders/offer')).body, { open: false });
+    assert.equal((await checkout(buyer, [line()])).status, 409);
+    const incomplete = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, priceCents: 19900 });
+    assert.equal(incomplete.status, 409);
+    assert.match(incomplete.body.error, /Refund rule/);
+    const open = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, priceCents: 19900, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    assert.equal(open.status, 200);
+    assert.equal((await call('GET', '/api/theme-orders/offer')).body.priceCents, 19900);
+  });
+
+  await t.test('the server refuses bad VINs, guests, old prices and unknown cars', async () => {
+    assert.equal((await checkout(null, [line()])).status, 401);
+    for (const bad of [{ vin: 'WAU123', vinRepeat: 'WAU123' }, { vinRepeat: OTHER_VIN }, { vinConfirmed: false }, { vin: undefined }, { quantity: 2 },
+      { config: { productType: 'mmi-theme', car: 'q7', color: 'Mythos Black', optics: 'Black optics' } }]) {
+      assert.equal((await checkout(buyer, [line(bad)])).status, 400);
+    }
+    assert.equal((await checkout(buyer, [line({ price: 1 })])).status, 409);
+    assert.equal(intents.size, 0);
+  });
+
+  await t.test('the VIN stays out of payment data, order data, saved carts and logs', async () => {
+    process.env.SALES_POSTAL_ADDRESS = 'x';
+    await checkout(buyer, [line()], { recoveryConsent: true });
+    await call('POST', '/api/checkout/create-intent', buyer, `{"vin":"${VIN}",`);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    assert.doesNotMatch(JSON.stringify([...intents.values()]), new RegExp(VIN));
+    const { rows } = await pool.query("SELECT payload::text FROM sales_leads WHERE kind='checkout'");
+    assert.equal(rows.length, 1);
+    assert.doesNotMatch(rows[0].payload, new RegExp(VIN));
+    assert.doesNotMatch(logged.join('\n'), new RegExp(VIN));
+    delete process.env.SALES_POSTAL_ADDRESS;
+    assert.deepEqual(await mine(), []);
+  });
+
+  await t.test('only a matching, signed Stripe message marks the order paid, and only once', async () => {
+    const { body: { orderId } } = await checkout(buyer, [line()]);
+    const intentId = `pi_${intents.size}`;
+    const status = async () => (await pool.query('SELECT status FROM orders WHERE id=$1', [orderId])).rows[0].status;
+    const forged = await call('POST', '/api/checkout/webhook', null, '{}', { 'stripe-signature': 't=1,v1=00' });
+    assert.equal(forged.status, 400);
+    await webhook(intentId, { amount_received: 100 });
+    await webhook(intentId, { currency: 'eur' });
+    assert.equal(await status(), 'pending');
+    await webhook(intentId);
+    await webhook(intentId);
+    assert.equal(await status(), 'paid');
+    const history = await pool.query("SELECT 1 FROM order_status_history WHERE order_id=$1 AND to_status='paid'", [orderId]);
+    assert.equal(history.rowCount, 1);
+    emails.length = 0;
+    await flushEmails();
+    await webhook(intentId);
+    await flushEmails();
+    assert.equal(emails.length, 1);
+    assert.deepEqual(emails[0].to, ['buyer@example.com']);
+    assert.match(emails[0].html, /VIN ending 0001/);
+    assert.doesNotMatch(emails[0].html, new RegExp(VIN));
+  });
+
+  await t.test('PayPal: signed message, right amount, no shipping address, once', async () => {
+    const { status, body } = await checkout(buyer, [line()], { provider: 'paypal' });
+    assert.equal(status, 200, JSON.stringify(body));
+    const paypalOrder = [...paypalOrders.values()].at(-1);
+    assert.equal(paypalOrder.payment_source.paypal.experience_context.shipping_preference, 'NO_SHIPPING');
+    assert.doesNotMatch(JSON.stringify(paypalOrder), new RegExp(VIN));
+    const headers = Object.fromEntries(['auth-algo', 'cert-url', 'transmission-id', 'transmission-sig', 'transmission-time'].map(name => [`paypal-${name}`, 'x']));
+    const message = { event_type: 'PAYMENT.CAPTURE.COMPLETED', resource: { supplementary_data: { related_ids: { order_id: paypalOrder.id } } } };
+    const send = () => call('POST', '/api/paypal/webhook', null, message, headers);
+    const status2 = async () => (await pool.query('SELECT status FROM orders WHERE id=$1', [body.orderId])).rows[0].status;
+    const capture = value => { paypalOrder.purchase_units[0].payments = { captures: [{ id: 'cap', status: 'COMPLETED', amount: { currency_code: 'USD', value } }] }; };
+    capture('1.00');
+    assert.equal((await send()).status, 500);
+    capture('199.00');
+    paypalSignature = 'FAILURE';
+    assert.equal((await send()).status, 400);
+    assert.equal(await status2(), 'pending');
+    paypalSignature = 'SUCCESS';
+    await send();
+    await send();
+    assert.equal(await status2(), 'paid');
+    assert.equal((await pool.query("SELECT 1 FROM order_status_history WHERE order_id=$1 AND to_status='paid'", [body.orderId])).rowCount, 1);
+  });
+
+  await t.test('two cars get two order numbers and two VINs', async () => {
+    const lines = await buy(line(), line({ vin: OTHER_VIN, vinRepeat: OTHER_VIN, config: { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics' } }));
+    assert.deepEqual(lines.map(item => item.vinLast4), ['0001', '0002']);
+    assert.match(lines[0].orderNumber, /^WS-\d+-1$/);
+    assert.equal(lines[1].orderNumber, lines[0].orderNumber.replace(/1$/, '2'));
+  });
+
+  await t.test('admin pages are closed to everyone but a current admin', async () => {
+    const [item] = await buy();
+    for (const token of [null, buyer, formerAdmin]) {
+      for (const [method, url] of [['GET', 'orders'], ['GET', 'settings'], ['PUT', 'settings'], ['POST', `${item.id}/upload`], ['POST', `${item.id}/confirm`]]) {
+        const result = await call(method, `/api/theme-orders/admin/${url}`, token, method === 'GET' ? undefined : {});
+        assert.ok([401, 403].includes(result.status), `${method} ${url} ${result.status}`);
+      }
+    }
+    const { body } = await call('GET', '/api/theme-orders/admin/orders', admin);
+    assert.equal(body.find(row => row.id === item.id).vin, VIN);
+    assert.equal(body[0].carZip, 'A6 (C7, 2012-2015) - Mythos Black - Black optics.zip');
+    assert.doesNotMatch(JSON.stringify(await mine()), new RegExp(VIN));
+    assert.doesNotMatch(JSON.stringify((await call('GET', `/api/orders/${item.orderId}`, buyer)).body), new RegExp(VIN));
+  });
+
+  await t.test('upload, confirm, download, replace and refund', async () => {
+    const [item] = await buy();
+    const download = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/download`, token);
+    assert.equal((await download()).status, 403);
+    assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
+    assert.match((await deliver(item, orderZip('WS-1-1'))).body.error, /made for order WS-1-1/);
+    assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
+    assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 409);
+    emails.length = 0;
+    assert.equal((await deliver(item)).status, 200);
+    await flushEmails();
+    assert.equal(emails.filter(mail => /ready/.test(mail.subject)).length, 1);
+    assert.equal((await pool.query('SELECT status FROM orders WHERE id=$1', [item.orderId])).rows[0].status, 'delivered');
+
+    assert.equal((await download(null)).status, 401);
+    assert.equal((await download(stranger)).status, 404);
+    assert.equal((await download()).status, 200);
+    const first = lastLink;
+    assert.equal(first.seconds, 600);
+    assert.match(first.name, /^[0-9a-f-]{36}\.zip$/);
+    assert.equal(first.filename, `WhosSteering-${item.orderNumber}.zip`);
+
+    assert.equal((await deliver(item)).status, 200);
+    assert.equal(files.has(first.name), false);
+    await download();
+    assert.notEqual(lastLink.name, first.name);
+    for (let count = 0; count < 3; count++) assert.equal((await download()).status, 200);
+    assert.equal((await download()).status, 429);
+    await pool.query("UPDATE theme_downloads SET created_at=now()-interval '2 hours'");
+
+    await act(item.id, 'stop-downloads', { stopped: true });
+    assert.equal((await download()).status, 403);
+    await act(item.id, 'stop-downloads', { stopped: false });
+    await pool.query("UPDATE orders SET status='refunded' WHERE id=$1", [item.orderId]);
+    assert.equal((await download()).status, 403);
+    assert.equal((await mine()).find(row => row.id === item.id).state, 'refunded');
+    assert.equal((await act(item.id, 'upload')).status, 409);
+  });
+
+  await t.test('VIN corrections need approval, are recorded, and close when work starts', async () => {
+    const [item] = await buy();
+    const correct = (token = buyer, vin = OTHER_VIN) => call('POST', `/api/theme-orders/${item.id}/vin-correction`, token, { vin, vinRepeat: vin, vinConfirmed: true });
+    assert.equal((await correct(stranger)).status, 404);
+    assert.equal((await correct()).status, 200);
+    assert.equal((await act(item.id, 'start')).status, 409);
+    const find = async () => (await call('GET', '/api/theme-orders/admin/orders?view=all', admin)).body.find(row => row.id === item.id);
+    const [request] = (await find()).vinChanges;
+    assert.equal((await find()).vin, VIN);
+    assert.equal((await act(item.id, 'vin-decision', { changeId: request.id, approve: true })).status, 200);
+    assert.equal((await find()).vin, OTHER_VIN);
+    assert.equal((await find()).vinChanges[0].status, 'approved');
+    assert.equal((await act(item.id, 'start')).status, 200);
+    assert.equal((await correct(buyer, VIN)).status, 409);
+
+    assert.equal((await deliver({ ...item, vinLast4: '0002' })).status, 200);
+    emails.length = 0;
+    assert.equal((await act(item.id, 'vin-problem')).status, 200);
+    await flushEmails();
+    assert.equal(emails.filter(mail => /check your VIN/.test(mail.subject)).length, 1);
+    assert.equal((await call('POST', `/api/theme-orders/${item.id}/download`, buyer)).status, 403);
+    assert.equal((await act(item.id, 'vin', { vin: VIN, vinRepeat: VIN, vinConfirmed: true })).status, 200);
+    const after = await find();
+    assert.equal(after.vin, VIN);
+    assert.equal(after.state, 'queued');
+  });
+
+  await t.test('cancelling before work starts still works', async () => {
+    const [item] = await buy();
+    assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 200);
+    assert.equal(refunds, 1);
+    assert.equal((await act(item.id, 'start')).status, 409);
+  });
+
+  await t.test('other products still check out as a guest', async () => {
+    const result = await checkout(null, [{ name: 'Kit', price: 1, quantity: 1, config: { productType: 'ambient-lighting', lightingVariant: '6-in-1' } }]);
+    assert.equal(result.status, 200);
+    await webhook(`pi_${intents.size}`);
+    assert.equal((await pool.query('SELECT status FROM orders WHERE id=$1', [result.body.orderId])).rows[0].status, 'paid');
+  });
+});

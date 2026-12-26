@@ -59,7 +59,8 @@ app.post('/api/checkout/webhook',
           [pi.latest_charge, pi.id]
         );
 
-        const { rows: changed } = await pool.query(
+        const matches = await require('./lib/payment-match').paymentMatchesOrder(pool, pi);
+        const { rows: changed } = !matches ? { rows: [] } : await pool.query(
           `UPDATE orders
            SET status = 'paid', updated_at = NOW()
            WHERE id = $1
@@ -125,6 +126,7 @@ app.use('/api/products', require('./routes/products'));
 app.use('/api/checkout', require('./routes/checkout'));
 app.use('/api/orders/admin/purchase-notifications', require('./routes/purchase-notifications'));
 app.use('/api/orders',   require('./routes/orders'));
+app.use('/api/theme-orders', require('./routes/theme-orders'));
 app.use('/api/payments', require('./routes/payments'));
 app.use('/api/custom-orders', require('./routes/custom-orders'));
 app.use('/api/paypal', require('./routes/paypal'));
@@ -135,14 +137,15 @@ app.get('/health', (req, res) => res.json({ ok: true }));
 
 // ── Global error handler ──────────────────────────────────────
 app.use((err, req, res, next) => {
-  console.error(err);
+  // Body parser errors carry the raw request body, which can hold a VIN.
+  console.error(err.stack || err.message);
   if (err.code === 'LIMIT_FILE_SIZE') return res.status(413).json({ error: 'Image must be 10 MB or smaller' });
   if (err.code === 'LIMIT_UNEXPECTED_FILE') return res.status(400).json({ error: 'Expected one image in the photo field' });
   res.status(err.status || 500).json({ error: err.message || 'Internal server error' });
 });
 
 const PORT = process.env.PORT || 3001;
-app.listen(PORT, () => console.log(`Who's Steering API running on :${PORT}`));
+module.exports = app.listen(PORT, () => console.log(`Who's Steering API running on :${PORT}`));
 
 // Sales setup is optional for account access. A temporary database or migration
 // failure must not stop Render from starting the entire API. Retry until it is
@@ -158,3 +161,4 @@ async function initializeSales() {
 }
 initializeSales();
 require('./lib/purchase-notifications').start();
+require('./lib/theme-orders').start();

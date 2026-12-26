@@ -2,6 +2,7 @@ const router = require('express').Router();
 const pool   = require('../db/pool');
 const { safeHttpUrl } = require('../lib/security');
 
+const isThemeItem = item => item.config?.productType === 'mmi-theme';
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
 
 const PROMO_CODES = Object.freeze({
@@ -171,7 +172,7 @@ router.get('/verify-payment', async (req, res) => {
       );
 
       // Only a Stripe "succeeded" PaymentIntent can promote the order to paid.
-      if (pi.status === 'succeeded') {
+      if (pi.status === 'succeeded' && await require('../lib/payment-match').paymentMatchesOrder(client, pi)) {
         const { rows: changed } = await client.query(
           `UPDATE orders
            SET status = 'paid', updated_at = NOW()
@@ -261,6 +262,18 @@ router.post('/create-intent', async (req, res) => {
     }
   }
 
+  let themeCheckout = null;
+  if (cartItems.some(isThemeItem)) {
+    try {
+      themeCheckout = await require('../lib/theme-orders').prepareCheckout(req.headers.authorization, cartItems);
+      customer.email = themeCheckout.email;
+    } catch (error) {
+      if (!error.status) console.error('Theme checkout failed:', error.message);
+      return res.status(error.status || 500).json({ error: error.status ? error.message : 'Checkout failed. Please try again.' });
+    }
+  }
+  const downloadsOnly = cartItems.every(isThemeItem);
+
   const normalizedPromoCode = normalizePromoCode(promoCode);
   const promo = getPromo(normalizedPromoCode);
 
@@ -288,6 +301,19 @@ router.post('/create-intent', async (req, res) => {
 
     for (const item of cartItems) {
       const cfg = item.config || {};
+      const themeLine = themeCheckout?.lines.get(item);
+      if (themeLine) {
+        totalCents += themeCheckout.priceCents;
+        savedConfigs.push({
+          configId: null,
+          amountCents: themeCheckout.priceCents,
+          quantity: 1,
+          name: require('../../frontend/src/lib/mmiThemeOptions.json').name,
+          detail: require('../lib/theme-orders').themeDetail(themeLine),
+          themeLine,
+        });
+        continue;
+      }
       if (cfg.photoUrl || cfg.photo_url) {
         const verifiedPhotoUrl = safeHttpUrl(cfg.photoUrl || cfg.photo_url);
         if (!verifiedPhotoUrl) {
@@ -421,10 +447,10 @@ router.post('/create-intent', async (req, res) => {
     }
 
     for (const sc of savedConfigs) {
-      await client.query(
+      const { rows: [savedItem] } = await client.query(
         `INSERT INTO order_items
           (order_id, wheel_config_id, item_name, item_detail, unit_price, quantity, line_total)
-         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
         [
           orderId, sc.configId, sc.name, sc.detail,
           (sc.amountCents / 100).toFixed(2),
@@ -432,14 +458,16 @@ router.post('/create-intent', async (req, res) => {
           ((sc.amountCents * sc.quantity) / 100).toFixed(2),
         ]
       );
+      if (sc.themeLine) sc.themeLine.orderItemId = savedItem.id;
     }
+    if (themeCheckout) await require('../lib/theme-orders').saveLines(client, orderId, [...themeCheckout.lines.values()]);
 
     if(provider==='paypal'){
-      const paypalOrder=await require('../lib/paypal').createOrder(orderId,totalDollars,shippingAddress);
+      const paypalOrder=await require('../lib/paypal').createOrder(orderId,totalDollars,downloadsOnly?null:shippingAddress);
       await client.query("INSERT INTO payments(order_id,provider,paypal_order_id,amount,status) VALUES($1,'paypal',$2,$3,'requires_payment_method')",[orderId,paypalOrder.id,totalDollars]);
       await client.query("INSERT INTO order_status_history(order_id,to_status,note) VALUES($1,'pending','Order created for PayPal checkout')",[orderId]);
       await client.query('COMMIT');
-      if(req.body.recoveryConsent===true)require('../lib/sales').captureCheckout(customer.email,cartItems.map(i=>({...i,price:Number(i.price)||0}))).catch(e=>console.error('Checkout recovery capture failed:',e.message));
+      if(req.body.recoveryConsent===true)require('../lib/sales').captureCheckout(customer.email,reminderItems(cartItems)).catch(e=>console.error('Checkout recovery capture failed:',e.message));
       const checkoutToken=require('jsonwebtoken').sign({scope:'paypal-checkout',orderId},process.env.JWT_SECRET,{expiresIn:'24h'});
       return res.json({orderId,approvalUrl:paypalOrder.approvalUrl,checkoutToken,amount:totalDollars});
     }
@@ -475,7 +503,7 @@ router.post('/create-intent', async (req, res) => {
     );
 
     await client.query('COMMIT');
-    if(req.body.recoveryConsent===true)require('../lib/sales').captureCheckout(customer.email,cartItems.map(i=>({...i,price:Number(i.price)||0}))).catch(e=>console.error('Checkout recovery capture failed:',e.message));
+    if(req.body.recoveryConsent===true)require('../lib/sales').captureCheckout(customer.email,reminderItems(cartItems)).catch(e=>console.error('Checkout recovery capture failed:',e.message));
     res.json({
       clientSecret: paymentIntent.client_secret,
       orderId,
@@ -488,12 +516,18 @@ router.post('/create-intent', async (req, res) => {
 
   } catch (err) {
     await client.query('ROLLBACK');
-    console.error('Checkout error:', err);
+    // The full database error can include the row, and so the VIN.
+    console.error('Checkout error:', err.message);
     res.status(500).json({ error: 'Checkout failed. Please try again.' });
   } finally {
     client.release();
   }
 });
+
+// Saved carts and reminder emails must never contain a VIN.
+function reminderItems(cartItems) {
+  return cartItems.map(({ vin, vinRepeat, vinConfirmed, ...item }) => ({ ...item, price: Number(item.price) || 0 }));
+}
 
 // Server-side price calculation for custom builds
 async function calcServerPrice(cfg) {
