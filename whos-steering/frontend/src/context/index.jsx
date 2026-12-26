@@ -1,3 +1,4 @@
+import {isThemeItem} from '../lib/mmiThemes';
 import {CLUSTER_OFFER} from '../lib/digitalCluster';
 import {lightingVariant,lightingQuantity} from '../lib/ambientLighting';
 import {infinitiAirbagPrice} from '../lib/infinitiAirbagConfiguration';
@@ -51,6 +52,10 @@ export function CartProvider({ children }) {
     return prev.map(i=>i.cartId===cartId?{...i,quantity:Math.min(quantity,100-others)}:i);
   }),[]);
 
+  // The price of the themes is set in the admin, so a cart can hold an old one.
+  const setThemePrice = useCallback(price => setItems(prev => prev.some(i => isThemeItem(i) && i.price !== price)
+    ? prev.map(i => isThemeItem(i) ? {...i,price} : i) : prev), []);
+
   const clearCart = useCallback(() => setItems([]), []);
 
   const total = items.reduce((s, i) => s + i.price*(i.quantity||1), 0);
@@ -61,6 +66,7 @@ export function CartProvider({ children }) {
       addItem,
       removeItem,
       updateQuantity,
+      setThemePrice,
       clearCart,
       total,
       count: items.reduce((n,i)=>n+(i.quantity||1),0),

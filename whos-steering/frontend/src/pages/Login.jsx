@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { useAuth } from '../context';
 import './Login.css';
 import {warmAccountService} from '../lib/api';
@@ -7,6 +7,8 @@ import {warmAccountService} from '../lib/api';
 export default function Login() {
   const { login, register } = useAuth();
   const nav = useNavigate();
+  const [params] = useSearchParams();
+  const next = params.get('next') === '/checkout' ? '/checkout' : '/account';
   const [tab, setTab] = useState('signin');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -47,7 +49,7 @@ export default function Login() {
     setError(''); setLoading(true);
     try {
       await login(siEmail, siPass, rememberMe);
-      nav('/account', { replace: true });
+      nav(next, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {
@@ -61,7 +63,7 @@ export default function Login() {
     setError(''); setLoading(true);
     try {
       await register({ firstName: caFirst, lastName: caLast, email: caEmail, password: caPass });
-      nav('/account', { replace: true });
+      nav(next, { replace: true });
     } catch (err) {
       setError(err.message);
     } finally {

@@ -16,6 +16,8 @@ const SeoLanding = lazy(() => import('./pages/SeoLanding'));
 const Home              = lazy(() => import('./pages/Home'));
 const Catalog           = lazy(() => import('./pages/Catalog'));
 const DigitalCluster = lazy(() => import('./pages/DigitalCluster'));
+const MmiThemes = lazy(() => import('./pages/MmiThemes'));
+const MmiInstall = lazy(() => import('./pages/MmiInstall'));
 const Product           = lazy(() => import('./pages/Product'));
 const BuildStart        = lazy(() => import('./pages/BuildStart'));
 const InfinitiAirbagModulePreview = lazy(() => import('./pages/InfinitiAirbagPreview'));
@@ -53,6 +55,8 @@ export default function App() {
               <Route path="/shop/lighting" element={<ShopLighting />} />
               <Route path="/products/symphony-ambient-lighting" element={<AmbientLighting />} />
               <Route path="/products/audi-a6-a7-digital-instrument-cluster" element={<DigitalCluster />} />
+              <Route path="/products/audi-mmi-3g-themes" element={<MmiThemes />} />
+              <Route path="/products/audi-mmi-3g-themes/install" element={<MmiInstall />} />
               <Route path="/catalog/:id"        element={<Product />} />
               <Route path="/build"              element={<BuildStart />} />
               <Route path="/configure/infiniti-g37-airbag" element={<InfinitiAirbagModulePreview key="g37-airbag" productId="infiniti-g37" />} />

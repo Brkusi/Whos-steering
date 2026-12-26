@@ -11,6 +11,8 @@ const LEGAL_LINKS = [
 const NAV_LINKS = [
   { label: 'Shop',      to: '/catalog' },
   { label: 'Configure', to: '/build' },
+  { label: 'Audi MMI Themes', to: '/products/audi-mmi-3g-themes' },
+  { label: 'Install MMI Themes', to: '/products/audi-mmi-3g-themes/install' },
   { label: 'Track Order', to: '/track-order' },
   { label: 'Contact',   to: '/contact' },
 ];
@@ -105,6 +107,8 @@ export default function Footer() {
             </div>
           </div>
         </div>
+
+        <p style={{ marginBottom: 24, fontSize: 13, lineHeight: 1.6, color: 'var(--t)' }}>WhosSteering? is an independent company and is not affiliated with, sponsored by or endorsed by AUDI AG. Audi, MMI and quattro are trademarks of their owners.</p>
 
         {/* Bottom row */}
         <div style={{

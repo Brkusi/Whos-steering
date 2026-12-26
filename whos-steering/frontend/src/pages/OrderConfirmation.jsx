@@ -1,8 +1,9 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
+import { isThemeItem, THEME_OPTIONS } from '../lib/mmiThemes';
 
 const SUCCESS_ORDER_STATUSES = [
   'paid',
@@ -14,7 +15,8 @@ const SUCCESS_ORDER_STATUSES = [
 
 export default function OrderConfirmation() {
   const [params] = useSearchParams();
-  const { clearCart } = useCart();
+  const { clearCart, items } = useCart();
+  const bought = useRef(items);
   const { user } = useAuth();
   const nav = useNavigate();
 
@@ -110,6 +112,9 @@ export default function OrderConfirmation() {
     };
   }, [orderId, paymentIntent, isPaypal]); // eslint-disable-line
 
+  const names = order?.items?.filter(Boolean).map(item => item.item_name === THEME_OPTIONS.name) || bought.current.map(isThemeItem);
+  const hasThemes = names.includes(true);
+  const downloadsOnly = hasThemes && !names.includes(false);
   const success = verification === 'success';
   const processing = verification === 'processing';
   const failed = verification === 'failed';
@@ -182,8 +187,9 @@ export default function OrderConfirmation() {
             </div>
 
             <div style={{ fontSize: 14, color: 'var(--t)', lineHeight: 1.9, marginBottom: 18 }}>
-              🛡 Your wheel order is confirmed.<br />
-              ⏱ Made-to-order wheels typically take <strong style={{ color: 'var(--w)' }}>3–5 weeks</strong> to build; in-stock wheels do not require a custom build.<br />
+              {hasThemes && <>Your themes: we lock your files to your VIN and email you when they are ready. You download them from your account.<br /></>}
+              {!downloadsOnly && <>🛡 Your wheel order is confirmed.<br />
+              ⏱ Made-to-order wheels typically take <strong style={{ color: 'var(--w)' }}>3–5 weeks</strong> to build; in-stock wheels do not require a custom build.<br /></>}
               📧 For inquiries contact <a href="mailto:service@whossteering.com" style={{ color: 'var(--y)', textDecoration: 'none' }}>service@whossteering.com</a>
             </div>
 
@@ -197,7 +203,7 @@ export default function OrderConfirmation() {
               lineHeight: 1.65,
             }}>
               <strong style={{ color: 'var(--y)' }}>CANCELLATION NOTICE:</strong>{' '}
-              Orders may be canceled before order processing / the build begins.
+              Orders may be canceled before order processing{downloadsOnly ? '' : ' / the build'} begins.
               Once processing starts, the order can no longer be canceled.
             </div>
 

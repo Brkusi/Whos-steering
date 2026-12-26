@@ -7,7 +7,7 @@ export default function PrivacyPolicy() {
       <div style={{ maxWidth: 860, margin: '0 auto', padding: '48px 24px 80px' }}>
         <div style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--y)', marginBottom: 10 }}>LEGAL</div>
         <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 52, marginBottom: 8 }}>PRIVACY POLICY</div>
-        <div style={{ fontSize: 14, color: 'var(--t)', marginBottom: 40, borderBottom: '1px solid var(--b)', paddingBottom: 24 }}>Last updated: June 25, 2026</div>
+        <div style={{ fontSize: 14, color: 'var(--t)', marginBottom: 40, borderBottom: '1px solid var(--b)', paddingBottom: 24 }}>Last updated: December 26, 2026</div>
 
         <Legal h="OVERVIEW">
           <p>This Privacy Policy describes how Who's Steering ("we", "us", "our") at whossteering.com collects, uses, and discloses your Personal Information when you visit or make a purchase from our site.</p>
@@ -19,6 +19,7 @@ export default function PrivacyPolicy() {
           <p><strong style={{ color: 'var(--w)' }}>Order Information</strong> — Collected directly from you at checkout: name, email address, phone number, shipping address, and payment information. Used to process and fulfill your order, communicate with you, and detect fraud.</p>
           <p><strong style={{ color: 'var(--w)' }}>Customer Support Information</strong> — Any information you provide when contacting us for support, including wheel photos or vehicle details needed for production.</p>
           <p><strong style={{ color: 'var(--w)' }}>Wheel Photos</strong> — If required for fitment verification, photos you upload of your current steering wheel components are used solely for manufacturing purposes and are not shared with third parties.</p>
+          <p><strong style={{ color: 'var(--w)' }}>Vehicle Identification Number (VIN)</strong> — Collected only when you order an Audi MMI theme download. We use it to lock your files to your car and keep it with your order. We do not share it with payment providers or advertising networks.</p>
         </Legal>
 
         <Legal h="HOW WE USE YOUR INFORMATION">

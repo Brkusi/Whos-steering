@@ -1,0 +1,15 @@
+.theme-slider { --pos: 100%; max-width: max(320px, min(100%, calc((100vh - 280px) * 5 / 3))); }
+.theme-slider-labels { display: flex; justify-content: space-between; gap: 16px; min-height: 34px; margin-bottom: 10px; font: 600 14px/1.3 Arial, sans-serif; }
+.theme-slider-labels span:last-child { text-align: right; color: var(--accent, var(--y)); }
+.theme-slider-frame { position: relative; aspect-ratio: 5 / 3; overflow: hidden; background: #000; touch-action: pan-y; user-select: none; cursor: ew-resize; }
+.theme-slider-frame img { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+.theme-slider-frame .theme-slider-theme { clip-path: inset(0 0 0 var(--pos)); }
+.theme-slider-placeholder { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; background: #37393d; color: #f0f0f0; font: 600 clamp(14px, 2vw, 20px)/1.4 Arial, sans-serif; text-align: center; }
+/* The divider moves with a transform, so nothing on the page is laid out again. */
+.theme-slider-track { position: absolute; inset: 0; transform: translateX(var(--pos)); pointer-events: none; }
+.theme-slider-handle { position: absolute; top: 0; bottom: 0; left: -22px; width: 44px; padding: 0; border: 0; background: none; cursor: ew-resize; pointer-events: auto; touch-action: pan-y; }
+.theme-slider-handle::before { content: ''; position: absolute; inset: 0 21px; background: #fff; }
+.theme-slider-handle span { position: absolute; top: 50%; left: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; transform: translateY(-50%); }
+.theme-slider-handle:focus-visible { outline: none; }
+.theme-slider-handle:focus-visible span { outline: 3px solid var(--y); outline-offset: 3px; }
+.theme-slider-play { margin-top: 12px; }

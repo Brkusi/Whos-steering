@@ -278,6 +278,14 @@ router.post('/:id/cancel', authRequired, async (req, res) => {
       });
     }
 
+    if (await require('../lib/theme-orders').workStarted(client, order.id)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'This order can no longer be canceled because your theme files are being prepared.',
+        cancellationClosed: true,
+      });
+    }
+
     if(order.provider==='paypal'){
       await client.query('ROLLBACK');
       const payment={id:order.payment_id,order_id:order.id,amount:order.amount,provider:'paypal',paypal_capture_id:order.paypal_capture_id,paypal_order_id:order.paypal_order_id,status:order.payment_status};
