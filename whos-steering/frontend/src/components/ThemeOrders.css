@@ -92,6 +92,8 @@
 .theme-download .theme-card-done { color: #7fdc93; }
 .theme-download .theme-file-row .theme-error { color: #ff8a73; }
 .theme-card-ask { padding: 12px 14px; border: 1px solid var(--y); }
+.theme-download .theme-card-note { padding: 12px 14px; border-left: 3px solid var(--y); background: rgba(255, 255, 255, .05); }
+.theme-card-note strong { display: block; color: #fff; margin-bottom: 4px; }
 .theme-card-ask p { margin-bottom: 12px; overflow-wrap: anywhere; }
 
 .theme-download-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }

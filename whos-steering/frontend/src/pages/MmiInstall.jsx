@@ -23,7 +23,7 @@ export default function MmiInstall() {
     <div className="theme-form" style={{ margin: '26px 0 10px', maxWidth: 420 }}><div><label className="fl" htmlFor="install-car">Your car</label><select className="fi" id="install-car" value={carId} onChange={event => setCarId(event.target.value)}><option value="">Choose your car to see its restart keys</option>{THEME_OPTIONS.cars.map(item => <option key={item.id} value={item.id}>{orderedCarName(item)}</option>)}</select></div></div>
     <h2 id="sd-card">Get the SD card ready</h2>
     <OneCardEach />
-    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you.</p>
+    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you. Other browsers, such as Brave, Firefox and Safari, can’t write to a card.</p>
     <SdCardSteps />
     <h2>In the car</h2>
     <ol>

@@ -59,9 +59,9 @@ export default function SdCardFiles({ order }) {
   const [busy, setBusy] = useState(false);
   const file = (label, action) => <CardFile label={label} link={`/api/theme-orders/${order.id}/${action}`} disabled={busy} setBusy={setBusy} />;
   return <div className="theme-files">
+    {!canWriteCards() && <p className="theme-card-note"><strong>Want the files put straight on your SD card?</strong> Open this page in Chrome or Edge on a computer. Brave, Firefox, Safari and phones can’t write to a card. You can still download the zip here and copy the files yourself.</p>}
     {canWriteCards() && <p>Put a card formatted as FAT32 in your computer, press “Put on SD card”, and choose the card itself. We copy and check everything.</p>}
     {order.state === 'ready' && file('Theme', 'download')}
     {order.restoreFile && file('Restore card', 'restore-download')}
-    {!canWriteCards() && <p>On a computer with Chrome or Edge, we can put the files straight onto your SD card.</p>}
   </div>;
 }

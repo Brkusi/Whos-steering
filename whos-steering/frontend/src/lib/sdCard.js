@@ -1,5 +1,5 @@
 // Puts the files of a zip straight onto an SD card. Works in Chrome and Edge on
-// a computer; other browsers and phones cannot write to a card.
+// a computer; Brave turns this off, and other browsers and phones don't have it.
 export const canWriteCards = () => typeof window.showDirectoryPicker === 'function' && typeof window.DecompressionStream === 'function' &&
   !navigator.userAgentData?.mobile && !/Android|iPhone|iPad/i.test(navigator.userAgent);
 

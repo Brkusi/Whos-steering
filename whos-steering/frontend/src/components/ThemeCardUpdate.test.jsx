@@ -61,6 +61,8 @@ test('a finished order offers the theme and the restore card with the steps', as
   expect(refunded).toContain('Restore cardDownload zip');
   expect(preparing).not.toContain('Download');
   expect(button('Put on SD card')).toBeUndefined();
+  expect(ready).toContain('Open this page in Chrome or Edge on a computer. Brave,');
+  expect(preparing).not.toContain('Chrome or Edge');
   await click(host.querySelector('[aria-label="Download the restore card zip"]'));
   expect(apiFetch).toHaveBeenCalledWith('/api/theme-orders/card-1/restore-download', { method: 'POST' });
 });
