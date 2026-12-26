@@ -1,4 +1,5 @@
 import {LIGHTING_PATH,LIGHTING_CATEGORY,LIGHTING_NAME,LIGHTING_VARIANTS,lightingImage} from './ambientLighting';
+import {THEMES_PATH,INSTALL_PATH} from './mmiThemes';
 import {customWheelPrice} from './blackFriday';
 import {CLUSTER_PATH,CLUSTER_NAME,CLUSTER_IMAGE,CLUSTER_OFFER} from './digitalCluster';
 import {WHEEL_STYLES} from './wheelStyles';
@@ -64,6 +65,13 @@ export function seoForRoute(pathname,search=''){
   title=CLUSTER_NAME+' · 2012–2018 | Who’s Steering';description='Explore the 12.3-inch Audi A6/A7 C7 Digital Instrument Cluster with four UI themes, wireless smartphone connectivity and factory integration.';image=CLUSTER_IMAGE;
   schema.push({'@type':'Product',name:CLUSTER_NAME,description,image:[SITE+CLUSTER_IMAGE],sku:CLUSTER_OFFER.productType,offers:{'@type':'Offer',url:SITE+CLUSTER_PATH,price:(CLUSTER_OFFER.priceCents/100).toFixed(2),priceCurrency:'USD',availability:'https://schema.org/InStock'},brand:{'@type':'Brand',name:"Who's Steering?"}});
   crumbs.push({name:'Store',path:'/catalog'},{name:CLUSTER_NAME,path:CLUSTER_PATH});
+ }else if(pathname===THEMES_PATH||pathname===INSTALL_PATH){
+  const install=pathname===INSTALL_PATH;
+  title=install?'How to Install Your Audi 3G MMI Themes | Who’s Steering':'Audi 3G MMI Themes | Custom Audi MMI Interface | Who’s Steering';
+  description=install?'Install your Audi 3G MMI themes from an SD card: preparing the card, the restart keys for your model and what to wait for.':'18 custom Audi MMI interface themes for the 3G MMI in the 6, 7 and 8 series, with your own model and color. See every theme and check your car.';
+  schema.push({'@type':'WebPage',name:title,url:canonicalUrl(path),description});
+  crumbs.push({name:'Store',path:'/catalog'},{name:'Audi 3G MMI Themes',path:THEMES_PATH});
+  if(install)crumbs.push({name:'Install steps',path:INSTALL_PATH});
  }else if(pathname==='/catalog'){
   const product=SHOP_PRODUCTS.find(item=>item.id===params.get('preset'));
   const guide=brandGuide(params.get('brand'));

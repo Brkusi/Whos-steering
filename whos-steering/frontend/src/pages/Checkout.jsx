@@ -1,11 +1,14 @@
 import SalesTools, {trackSales} from '../components/SalesTools';
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import { Elements, ExpressCheckoutElement, PaymentElement, useStripe, useElements } from '@stripe/react-stripe-js';
 import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
+import { isThemeItem } from '../lib/mmiThemes';
+import ThemeVinFields, { EMPTY_VIN, vinProblem } from '../components/ThemeVinFields';
+import '../components/ThemeOrders.css';
 
 // Preferred env name matches frontend/.env.example.
 // Legacy REACT_APP_STRIPE_PK is kept as a fallback so older deployments still work.
@@ -109,6 +112,7 @@ function ShippingField({
   setInfo,
   infoErrors,
   setInfoErrors,
+  readOnly = false,
 }) {
   return (
     <div style={{ flex: half ? '0 0 calc(50% - 5px)' : '1 1 100%' }}>
@@ -132,6 +136,7 @@ function ShippingField({
         required aria-invalid={!!infoErrors[fieldKey]} aria-describedby={infoErrors[fieldKey] ? `checkout-${fieldKey}-error` : undefined}
         className={`fi${infoErrors[fieldKey] ? ' error' : ''}`}
         value={info[fieldKey]}
+        readOnly={readOnly}
         placeholder={placeholder}
         autoComplete={
           fieldKey === 'email' ? 'email' :
@@ -165,8 +170,23 @@ export default function Checkout() {
   const [recoveryConsent,setRecoveryConsent]=useState(false);
   const [recoveryAvailable,setRecoveryAvailable]=useState(false);
   useEffect(()=>{trackSales('checkout_started');apiFetch('/api/sales/status').then(s=>setRecoveryAvailable(s.recovery)).catch(()=>{});},[]);
-  const { items, total } = useCart();
-  const hasCustomWheels = items.some(item => item.config?.readyToShip !== true);
+  const { items, total, setThemePrice } = useCart();
+  const themeItems = items.filter(isThemeItem);
+  const hasThemes = themeItems.length > 0;
+  const downloadsOnly = hasThemes && themeItems.length === items.length;
+  // The VINs live only here, never in the cart or in browser storage.
+  const [vins, setVins] = useState({});
+  const [vinErrors, setVinErrors] = useState({});
+  const [themeOffer, setThemeOffer] = useState(null);
+  const themesClosed = hasThemes && themeOffer?.open === false;
+  useEffect(() => {
+    if (!hasThemes) return;
+    apiFetch('/api/theme-orders/offer').then(offer => {
+      if (offer.open) setThemePrice(offer.priceCents / 100);
+      setThemeOffer(offer);
+    }, () => setThemeOffer(null));
+  }, [hasThemes, setThemePrice]);
+  const hasCustomWheels = items.some(item => !isThemeItem(item) && item.config?.readyToShip !== true);
   const hasInStockWheels = items.some(item => item.config?.readyToShip === true);
   const { user } = useAuth();
   const nav = useNavigate();
@@ -245,12 +265,20 @@ export default function Checkout() {
     const e = {};
     if (!/^\S+@\S+\.\S+$/.test(info.email.trim())) e.email = 'Enter a valid email address.';
     if (!info.name.trim())     e.name     = true;
-    if (!info.address1.trim()) e.address1 = true;
-    if (!info.city.trim())     e.city     = true;
-    if (!info.state.trim())    e.state    = true;
-    if (!info.zip.trim())      e.zip      = true;
+    if (!downloadsOnly) {
+      if (!info.address1.trim()) e.address1 = true;
+      if (!info.city.trim())     e.city     = true;
+      if (!info.state.trim())    e.state    = true;
+      if (!info.zip.trim())      e.zip      = true;
+    }
     setInfoErrors(e);
-    return !Object.keys(e).length;
+    const wrongVins = {};
+    themeItems.forEach(item => {
+      const problem = vinProblem(vins[item.cartId] || EMPTY_VIN);
+      if (problem) wrongVins[item.cartId] = problem;
+    });
+    setVinErrors(wrongVins);
+    return !Object.keys(e).length && !Object.keys(wrongVins).length;
   };
 
   const handleContinue = async () => {
@@ -271,6 +299,7 @@ export default function Checkout() {
             price: item.price,
             quantity: item.quantity || 1,
             config: item.config || {},
+            ...(isThemeItem(item) ? vins[item.cartId] : {}),
           })),
           customer: { email: info.email, name: info.name },
           shippingAddress: {
@@ -318,22 +347,36 @@ export default function Checkout() {
   };
 
   return (
-    <div className="checkout-page"><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>Review your build, add your shipping details, and choose how to pay.</p></div>
+    <div className="checkout-page"><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>{downloadsOnly ? 'Enter the VIN of your car and choose how to pay.' : 'Review your build, add your shipping details, and choose how to pay.'}</p></div>
       <div className="checkout-layout">
 
 
         {/* ── Left: form ── */}
         <div className="checkout-panel">
           {/* Step tabs */}
-          <div className="checkout-steps" aria-label="Checkout progress">{['Contact & shipping','Payment'].map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} disabled={i+1>step} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</div>
+          <div className="checkout-steps" aria-label="Checkout progress">{[downloadsOnly?'Your car & contact':'Contact & shipping','Payment'].map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} disabled={i+1>step} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</div>
           {step===1 && paypalAvailable && <div className="checkout-providers" role="group" aria-label="Payment provider"><button className={provider==='stripe'?'ob on':'ob'} aria-pressed={provider==='stripe'} onClick={()=>setProvider('stripe')}>Card, wallets & pay later</button><button className={provider==='paypal'?'ob on':'ob'} aria-pressed={provider==='paypal'} onClick={()=>setProvider('paypal')}>PayPal</button></div>}
           {/* Step 1 — info */}
-          {step === 1 && (
+          {step === 1 && hasThemes && !user && (
+            <div className="checkout-step"><div className="theme-checkout-line" style={{ marginBottom: 0 }}>
+              <h2>Sign in to order themes</h2>
+              <p>Your files will be in your account, so you need one to order. Your cart stays as it is.</p>
+              <Link className="btn" style={{ clipPath: 'none', display: 'inline-block' }} to="/login?next=/checkout">Sign in or create account</Link>
+            </div></div>
+          )}
+          {step === 1 && (!hasThemes || user) && (
             <div className="checkout-step">
-              <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 28, marginBottom: 24 }}>CONTACT & SHIPPING</div>
+              {themeItems.map(item => <div key={item.cartId} className="theme-checkout-line">
+                <h2>{item.name}</h2><p>{item.detail}</p>
+                <ThemeVinFields value={vins[item.cartId] || EMPTY_VIN} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
+              </div>)}
+              {hasThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><p><strong>MMI software it needs:</strong> {themeOffer.softwareText}</p><p style={{ marginBottom: 0 }}><strong>Refunds:</strong> {themeOffer.refundText}</p></div>}
+              {themesClosed && <p className="theme-error" role="alert" style={{ marginBottom: 16 }}>The MMI themes are not on sale at the moment. Remove them from your cart to order the rest.</p>}
+              <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 28, marginBottom: 24 }}>{downloadsOnly ? 'CONTACT' : 'CONTACT & SHIPPING'}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
-                <ShippingField label="Email" fieldKey="email" placeholder="your@email.com" info={info} setInfo={setInfo} infoErrors={infoErrors} setInfoErrors={setInfoErrors} />
+                <ShippingField label="Email" fieldKey="email" placeholder="your@email.com" readOnly={hasThemes} info={info} setInfo={setInfo} infoErrors={infoErrors} setInfoErrors={setInfoErrors} />
                 <ShippingField label="Full Name" fieldKey="name" placeholder="John Smith" info={info} setInfo={setInfo} infoErrors={infoErrors} setInfoErrors={setInfoErrors} />
+                {!downloadsOnly && <>
                 <ShippingField label="Address" fieldKey="address1" placeholder="123 Main St" info={info} setInfo={setInfo} infoErrors={infoErrors} setInfoErrors={setInfoErrors} />
                 <div style={{ flex: '1 1 100%' }}>
                   <label style={{ display: 'block', fontSize: 14, letterSpacing: .6, textTransform: 'uppercase', color: 'var(--t)', marginBottom: 5 }}>Apt / Suite</label>
@@ -351,13 +394,14 @@ export default function Checkout() {
                     ))}
                   </select>
                 </div>
+                </>}
               </div>
               {recoveryAvailable && <label className="sales-consent" style={{display:'flex',gap:10,marginBottom:20}}><input type="checkbox" checked={recoveryConsent} onChange={e=>setRecoveryConsent(e.target.checked)}/>Email me a saved-cart link and up to three reminders if I don’t finish checkout. Unsubscribe anytime.</label>}
               {error && (
                 <div style={{ padding: '10px 14px', background: 'rgba(204,51,0,.1)', border: '1px solid #CC3300', color: '#FF5533', fontSize: 14, marginBottom: 16 }}>{error}</div>
               )}
               <button className="btn" style={{ clipPath: 'none', width: '100%', padding: 18, fontSize: 14 }}
-                onClick={handleContinue} disabled={loading}>
+                onClick={handleContinue} disabled={loading || themesClosed}>
                 {loading ? 'Preparing payment…' : provider==='paypal' ? 'Continue with PayPal ↗' : 'Continue to payment →'}
               </button>
             </div>
@@ -485,8 +529,8 @@ export default function Checkout() {
             )}
 
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 16 }}>
-              <span style={{ fontSize: 14, color: 'var(--t)' }}>Shipping</span>
-              <span style={{ fontSize: 14, color: '#3DB85A', fontWeight: 700 }}>FREE</span>
+              <span style={{ fontSize: 14, color: 'var(--t)' }}>{downloadsOnly ? 'Delivery' : 'Shipping'}</span>
+              <span style={{ fontSize: 14, color: '#3DB85A', fontWeight: 700 }}>{downloadsOnly ? 'DOWNLOAD' : 'FREE'}</span>
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline' }}>
               <span style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--t)' }}>TOTAL</span>
@@ -496,12 +540,13 @@ export default function Checkout() {
             </div>
           </div>
           <div style={{ marginTop: 20, padding: '12px 0', borderTop: '1px solid var(--b)', fontSize: 14, color: 'var(--t)', lineHeight: 1.9 }}>
-            🛡 6 Month Warranty<br />
+            {!downloadsOnly && <>🛡 6 Month Warranty<br /></>}
+            {hasThemes && <>Themes: you download them from your account when your files are ready. We’ll email you.<br /></>}
             {hasCustomWheels && <>⏱ 3–5 Week Custom Build Time<br /></>}
             {hasInStockWheels && <>📦 In-stock wheels are already built<br /></>}
             {hasCustomWheels && <>📦 Made-to-order wheels ship when complete<br /></>}
             <span style={{ color: 'var(--y)' }}>↩ Cancellation:</span>{' '}
-            Orders may be canceled before order processing / the build begins.
+            Orders may be canceled before order processing{downloadsOnly ? '' : ' / the build'} begins.
             Once processing starts, cancellation is no longer available.
           </div>
         </div>

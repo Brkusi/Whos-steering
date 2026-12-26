@@ -3,7 +3,11 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const pool = require('../db/pool');
 const {adminRequired} = require('../middleware/auth');
-const PRODUCT = 'audi-a6-a7-c7-digital-cluster';
+const PRODUCT_PAGES = {
+  'audi-a6-a7-c7-digital-cluster': 'audi-a6-a7-digital-instrument-cluster',
+  'audi-mmi-themes': 'audi-mmi-3g-themes',
+  'mmi-active-gauges': 'audi-mmi-3g-themes',
+};
 const wrap = fn => (req,res,next) => Promise.resolve(fn(req,res,next)).catch(next);
 let schemaReady;
 function ensureSchema(){
@@ -20,7 +24,7 @@ router.post('/subscribe',rateLimit({windowMs:60*60*1000,max:5}),wrap(async(req,r
   const email = typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
   const name = typeof req.body?.name==='string'?req.body.name.trim():'';
   const vehicle = req.body?.vehicle == null?'':req.body.vehicle;
-  if(product!==PRODUCT || consent!==true || !name || name.length>100 || email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || typeof vehicle!=='string' || vehicle.length>200)
+  if(typeof product!=='string' || !Object.hasOwn(PRODUCT_PAGES,product) || consent!==true || !name || name.length>100 || email.length>254 || !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(email) || typeof vehicle!=='string' || vehicle.length>200)
     return res.status(400).json({error:'Enter your name, a valid email and consent to product availability updates.'});
   await ensureSchema();
   await pool.query(`INSERT INTO product_waitlist(product,email,name,vehicle,unsubscribe_token) VALUES($1,$2,$3,$4,$5)
@@ -37,6 +41,6 @@ router.post('/unsubscribe',rateLimit({windowMs:60*60*1000,max:30}),wrap(async(re
 router.get('/admin',adminRequired,wrap(async(req,res)=>{
   await ensureSchema();
   const {rows}=await pool.query('SELECT product,email,name,vehicle,created_at,consent_at,unsubscribe_token FROM product_waitlist WHERE unsubscribed_at IS NULL ORDER BY created_at ASC');
-  res.set('Cache-Control','no-store').json({subscribers:rows.map(row=>({product:row.product,email:row.email,name:row.name,vehicle:row.vehicle,createdAt:row.created_at,consentAt:row.consent_at,unsubscribeUrl:`https://whossteering.com/products/audi-a6-a7-digital-instrument-cluster/#unsubscribe-${row.unsubscribe_token}`}))});
+  res.set('Cache-Control','no-store').json({subscribers:rows.map(row=>({product:row.product,email:row.email,name:row.name,vehicle:row.vehicle,createdAt:row.created_at,consentAt:row.consent_at,unsubscribeUrl:`https://whossteering.com/products/${PRODUCT_PAGES[row.product]||PRODUCT_PAGES['audi-a6-a7-c7-digital-cluster']}/#unsubscribe-${row.unsubscribe_token}`}))});
 }));
 module.exports=router;

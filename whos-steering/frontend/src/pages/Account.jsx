@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
 import { colorName } from '../lib/data';
+import ThemeDownloads from '../components/ThemeDownloads';
 import './Account.css';
 
 const STATUS_COLORS = {
@@ -142,6 +143,7 @@ export default function Account() {
 
       {/* Orders */}
       <div className="account-orders-shell" style={{ maxWidth: 960, margin: '0 auto', padding: '40px 24px' }}>
+        <ThemeDownloads />
         <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 32, marginBottom: 24 }}>MY ORDERS</div>
 
         {cancelMessage && (

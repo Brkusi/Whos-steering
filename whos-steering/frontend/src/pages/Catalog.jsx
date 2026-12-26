@@ -1,3 +1,4 @@
+import {MmiThemesCard} from './MmiThemes';
 import {customWheelPrice} from '../lib/blackFriday';
 import {WheelDiscountTag,WheelPrice} from '../components/BlackFriday';
 import { useState, useEffect } from 'react';
@@ -563,6 +564,7 @@ export default function Catalog() {
           {showAUDI     && AUDI_PRESETS.map(p => <PresetCard key={p.id} preset={p} onOpen={setOpenPreset} />)}
           {showINFINITI && INFINITI_PRESETS.map(p => <PresetCard key={p.id} preset={p} onOpen={setOpenPreset} />)}
           {(showAUDI || showUpgrades) && <DigitalClusterCard />}
+          {(showAUDI || showUpgrades) && <MmiThemesCard />}
           {(filter === 'ALL' || showUpgrades) && <LightingCard catalog />}
         </div>
       </div>

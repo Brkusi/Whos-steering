@@ -21,3 +21,8 @@ test('waitlist validates consent and product, deduplicates signups and protects 
 test('database failures never confirm a signup and schema initialization can retry',async()=>{
  const context=setup();context.setFail(true);const res=response();let error;await context.routes['POST /subscribe'].at(-1)({body:valid},res,caught=>{error=caught;});assert.match(error.message,/Database unavailable/);assert.equal(res.body,undefined);context.setFail(false);await context.routes['POST /subscribe'].at(-1)({body:valid},res,caught=>{throw caught;});assert.equal(res.body.ok,true);
 });
+test('the MMI themes and Active Gauges have their own waitlists, removable on the theme page',async()=>{
+ const {routes,calls}=setup();const next=error=>{if(error)throw error;};
+ for(const product of ['audi-mmi-themes','mmi-active-gauges']){const res=response();await routes['POST /subscribe'].at(-1)({body:{...valid,product}},res,next);assert.equal(res.body.ok,true);assert.equal(calls.at(-1).args[0],product);}
+ const res=response();await routes['POST /subscribe'].at(-1)({body:{...valid,product:'constructor'}},res,next);assert.equal(res.code,400);
+});

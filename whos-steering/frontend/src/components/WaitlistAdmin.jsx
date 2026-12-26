@@ -13,5 +13,5 @@ export default function WaitlistAdmin(){
    setMessage(`${subscribers.length} active waitlist signups exported.`);
   }catch(error){setMessage(error.message);}finally{setBusy(false);}
  }
- return <section className="sales-panel"><p className="eyebrow">Product availability</p><h2>Digital Instrument Cluster waitlist</h2><p>Audi A6/A7 2012–2018 availability requests. Include each customer’s unsubscribe link in availability emails. These signups are separate from the newsletter.</p><button className="btn-outline" onClick={download} disabled={busy}>{busy?'EXPORTING…':'EXPORT WAITLIST'}</button><p role="status">{message}</p></section>;
+ return <section className="sales-panel"><p className="eyebrow">Product availability</p><h2>Product waitlists</h2><p>Sign-ups for the Digital Instrument Cluster, the MMI themes and Active Gauges. Include each customer’s unsubscribe link in availability emails. These signups are separate from the newsletter.</p><button className="btn-outline" onClick={download} disabled={busy}>{busy?'EXPORTING…':'EXPORT WAITLIST'}</button><p role="status">{message}</p></section>;
 }
