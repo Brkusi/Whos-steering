@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const { normalizeVin, isAudiVin, vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
-const { checkPackage } = require('../lib/theme-package');
+const { checkPackage, checkRestoreCard } = require('../lib/theme-package');
 
 // Made-up VINs. The second has a check digit that does not fit.
 const VIN = 'WAUZZZ4G1DN000001';
@@ -22,6 +22,7 @@ function zip(files, { method = 8 } = {}) {
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(zlib.crc32(content), 16);
     central.writeUInt32LE(body.length, 20);
     central.writeUInt16LE(name.length, 28);
     central.writeUInt32LE(offset, 42);
@@ -32,6 +33,7 @@ function zip(files, { method = 8 } = {}) {
   const list = Buffer.concat(directory);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(directory.length / 2, 10);
   end.writeUInt32LE(list.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, list, end]);
@@ -44,6 +46,7 @@ function pack(order) {
 }
 const orderZip = (order, prefix = '', extra = {}, settings) =>
   zip({ [`${prefix}run.sh`]: 'x', [`${prefix}ws.pub`]: 'x', [`${prefix}themes.wspack`]: pack(order), ...extra }, settings);
+const restoreZip = (prefix = '', extra = {}) => zip({ [`${prefix}run.sh`]: 'x', [`${prefix}copie_scr.sh`]: 'x', [`${prefix}restart/go-on.sh`]: 'x', ...extra });
 const asFile = buffer => ({ size: buffer.length, read: async (start, length) => buffer.subarray(start, start + length) });
 
 test('VIN rule accepts Audi VINs only and treats the check digit as a hint', () => {
@@ -66,6 +69,14 @@ test('package check accepts only the finished package of this order', async () =
 });
 
 // Needs an empty throwaway PostgreSQL database.
+test('the restore card check refuses theme packages and folders', async () => {
+  await checkRestoreCard(asFile(restoreZip()));
+  await assert.rejects(checkRestoreCard(asFile(orderZip('WS-1001-1'))), /theme package/);
+  await assert.rejects(checkRestoreCard(asFile(restoreZip('', { 'themes.wspack': 'x' }))), /theme package/);
+  await assert.rejects(checkRestoreCard(asFile(restoreZip('card/'))), /inside a folder/);
+  await assert.rejects(checkRestoreCard(asFile(zip({ 'run.sh': 'x' }))), /not the restore card/);
+});
+
 test('theme orders from checkout to download', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL is not set' }, async t => {
   Object.assign(process.env, {
     DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
@@ -194,8 +205,16 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await checkout(buyer, [line()])).status, 409);
     const incomplete = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true });
     assert.equal(incomplete.status, 409);
-    assert.match(incomplete.body.error, /Refund rule/);
-    const open = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    assert.match(incomplete.body.error, /Refund rule.*Restore card file/);
+    const restore = action => call('POST', `/api/theme-orders/admin/restore-file${action}`, admin);
+    assert.equal((await restore('/check')).status, 409);
+    assert.equal((await call('POST', '/api/theme-orders/admin/restore-file', buyer)).status, 403);
+    const uploaded = async content => { files.set((await restore('')).body.url.replace('https://storage.test/upload/', ''), content); return restore('/check'); };
+    assert.equal((await uploaded(orderZip('WS-1-1'))).status, 400);
+    assert.equal((await uploaded(restoreZip())).body.restoreFile, true);
+    assert.equal((await uploaded(restoreZip())).status, 200);
+    assert.equal([...files.keys()].filter(name => name.startsWith('restore/')).length, 1);
+    const open = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, refundText: 'r', softwareText: 's' });
     assert.equal(open.status, 200);
     assert.equal((await call('GET', '/api/theme-orders/offer')).body.open, true);
   });
@@ -298,6 +317,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const [item] = await buy();
     const download = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/download`, token);
     assert.equal((await download()).status, 403);
+    const restore = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/restore-download`, token);
+    assert.equal((await restore()).status, 403);
+    assert.equal(item.restoreFile, false);
     assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
     assert.match((await deliver(item, orderZip('WS-1-1'))).body.error, /made for order WS-1-1/);
     assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
@@ -310,6 +332,10 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
 
     assert.equal((await download(null)).status, 401);
     assert.equal((await download(stranger)).status, 404);
+    assert.equal((await restore(stranger)).status, 404);
+    assert.equal((await restore()).status, 200);
+    assert.equal(lastLink.filename, 'WhosSteering-Restore-Card.zip');
+    assert.ok(files.has(lastLink.name));
     assert.equal((await download()).status, 200);
     const first = lastLink;
     assert.equal(first.seconds, 600);
@@ -329,7 +355,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await act(item.id, 'stop-downloads', { stopped: false });
     await pool.query("UPDATE orders SET status='refunded' WHERE id=$1", [item.orderId]);
     assert.equal((await download()).status, 403);
-    assert.equal((await mine()).find(row => row.id === item.id).state, 'refunded');
+    assert.equal((await restore()).status, 200);
+    const refunded = (await mine()).find(row => row.id === item.id);
+    assert.deepEqual([refunded.state, refunded.restoreFile], ['refunded', true]);
     assert.equal((await act(item.id, 'upload')).status, 409);
   });
 
@@ -391,7 +419,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal(files.has(first.name), false);
     assert.equal((await send('', { note: 'New wheels' })).status, 200);
 
-    const sales = salesOpen => call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    const sales = salesOpen => call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen, refundText: 'r', softwareText: 's' });
     await sales(false);
     assert.equal((await checkout(null, [cart()])).status, 401);
     assert.equal((await checkout(stranger, [cart()])).status, 404);

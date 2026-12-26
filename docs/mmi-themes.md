@@ -32,9 +32,15 @@ Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`.
 - Orders with a card to ship stay open after the release. Set them to shipped under Orders.
 - The photos are kept in the same private bucket under `photos/`.
 
+## Restore card file
+
+One zip for every customer, not locked to a VIN. Upload it once under Admin, Theme downloads, Sales settings. The server checks that it is the restore card and not a theme package. Customers see "Download restore card" beside each order whose theme was released, also after a refund. The theme and the restore card each need an SD card of their own.
+
+"Put on SD card" in the account (`frontend/src/lib/sdCard.js`) writes the files straight to a card and reads each one back. It needs Chrome or Edge on a computer. It never touches a card with other files on it, and asks before it erases one of our own cards. A web page cannot format a card.
+
 ## Before sales can open
 
-Admin, Theme downloads lists what is missing: refund rule, MMI software, the way back to the original look, storage, email and payment webhooks. Sales stay closed until all of it is there, and they can be closed again at any time.
+Admin, Theme downloads lists what is missing: refund rule, MMI software, the restore card file, storage, email and payment webhooks. Sales stay closed until all of it is there, and they can be closed again at any time.
 
 ## Rules
 
@@ -46,7 +52,7 @@ Admin, Theme downloads lists what is missing: refund rule, MMI software, the way
 
 `frontend/src/lib/mmiThemeSettings.js`:
 
-- `originalScreensReady`: add `public/mmi-themes/before/home-before.png` and `drive-select-before.png` (800x480, from our own car), then set it to `true`. The before and after slider then goes live. Until then it shows only on localhost and Netlify preview links.
+- `originalScreensReady`: shows the before and after slider. The original screens are photos from our own car in `public/mmi-themes/before/`.
 - `CONFIRMED_IN_CAR`: features that stay hidden until they are checked in the car.
 
 Cars, years, colors and trims: `frontend/src/lib/mmiThemeOptions.json`, used by the page and by the server.

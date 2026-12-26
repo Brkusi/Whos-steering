@@ -77,3 +77,30 @@
   .theme-release, .theme-upgrade { grid-template-columns: 1fr; }
   .theme-shipping ol { grid-template-columns: 1fr 1fr; }
 }
+
+.theme-sd { margin-top: 14px; padding: 12px 16px; border: 1px solid var(--b); }
+.theme-sd summary { min-height: 28px; color: var(--w); font-weight: 700; cursor: pointer; }
+.theme-sd p { max-width: 70ch; margin: 10px 0; }
+.theme-sd ol { display: grid; gap: 12px; max-width: 70ch; margin: 14px 0 6px; padding-left: 22px; color: #b4b6bb; }
+.theme-sd li strong { display: block; color: var(--w); }
+.theme-sd + p { margin-top: 12px; }
+
+.theme-files { display: grid; gap: 10px; margin-top: 16px; }
+.theme-file-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 14px 16px; border: 1px solid var(--b); }
+.theme-file-row > p, .theme-card-ask { flex-basis: 100%; }
+.theme-file-row progress { display: block; width: 100%; height: 12px; margin-top: 8px; accent-color: var(--y); }
+.theme-download .theme-card-done { color: #7fdc93; }
+.theme-download .theme-file-row .theme-error { color: #ff8a73; }
+.theme-card-ask { padding: 12px 14px; border: 1px solid var(--y); }
+.theme-card-ask p { margin-bottom: 12px; overflow-wrap: anywhere; }
+
+.theme-download-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }
+.theme-download-layout > :only-child { grid-column: 1 / -1; }
+.theme-order-screen { margin: 0; }
+.theme-order-screen img { display: block; width: 100%; height: auto; border: 1px solid #383838; }
+.theme-order-screen figcaption { margin-top: 6px; color: #b4b6bb; font-size: 15px; }
+.theme-new-look { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px 24px; margin-top: 16px; padding: 16px 18px; border: 1px solid #827030; background: radial-gradient(ellipse at 0 0, #3d2f12, #171717 70%); }
+.theme-new-look > div { flex: 1 1 340px; }
+.theme-new-look p { margin-top: 6px; }
+@media (max-width: 760px) { .theme-download-layout { grid-template-columns: 1fr; } .theme-download { padding: 14px; } }
+.theme-orders-actions:empty { display: none; }

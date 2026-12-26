@@ -5,13 +5,13 @@ import ThemeDownloads from './ThemeDownloads';
 import Checkout from '../pages/Checkout';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { THEME_OPTIONS } from '../lib/mmiThemes';
+import { THEME_OPTIONS, orderImage } from '../lib/mmiThemes';
 
 jest.mock('../lib/api', () => ({ apiFetch: jest.fn(), authToken: () => global.sessionStorage.getItem('ws_token'), warmAccountService: jest.fn() }));
 jest.mock('@stripe/stripe-js', () => ({ loadStripe: jest.fn() }));
 
 const ALL = THEME_OPTIONS.photos.map(photo => photo.id);
-const ORDER = { id: 'card-1', orderNumber: 'WS-1-1', detail: 'A6, Mythos Black', car: 'a6', vinLast4: '0001', state: 'ready', tier: 'platinum', orderStatus: 'delivered', update: { productType: 'mmi-theme-update', note: '', photos: ALL, refundText: 'Test refund rule' } };
+const ORDER = { id: 'card-1', orderNumber: 'WS-1-1', detail: 'A6, Mythos Black', car: 'a6', color: 'Mythos Black', optics: 'Black optics', vinLast4: '0001', state: 'ready', tier: 'platinum', orderStatus: 'delivered', update: { productType: 'mmi-theme-update', note: '', photos: ALL, refundText: 'Test refund rule' } };
 let root, host, orders;
 
 beforeEach(() => {
@@ -34,27 +34,46 @@ const click = item => act(async () => { item.click(); });
 test('only cards that can be updated offer it, and payment waits for all six photos', async () => {
   orders = [{ ...ORDER, update: null }];
   await mount(<ThemeDownloads />);
-  expect(button('Update my most recent card')).toBeUndefined();
+  expect(button('Update the look')).toBeUndefined();
   act(() => root.unmount());
   root = createRoot(host);
   orders = [{ ...ORDER, update: { ...ORDER.update, photos: ALL.slice(1) } }];
   await mount(<ThemeDownloads />);
-  await click(button('Update my most recent card, $19.99'));
+  await click(button('Update the look, $19.99'));
   expect(host.querySelectorAll('.theme-photo')).toHaveLength(6);
   expect(host.textContent).toContain('1 photo still missing.');
   expect(host.textContent).toContain('Test refund rule');
   expect(button('Continue to payment').disabled).toBe(true);
 });
 
+test('a finished order offers the theme and the restore card with the steps', async () => {
+  orders = [{ ...ORDER, update: null, restoreFile: true }, { ...ORDER, id: 'card-2', update: null, state: 'refunded', restoreFile: true }, { ...ORDER, id: 'card-3', update: null, state: 'preparing', restoreFile: false }];
+  await mount(<ThemeDownloads />);
+  const picture = host.querySelector('.theme-order-screen img').getAttribute('src');
+  expect(picture).toBe('/mmi-themes/orders/a6/mythos-black/black-optics.webp');
+  THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics => {
+    expect(require('node:fs').existsSync(`public${orderImage({ car: car.id, color, optics })}`)).toBe(true);
+  })));
+  const [ready, refunded, preparing] = [...host.querySelectorAll('.theme-download')].map(card => card.textContent);
+  expect(ready).toMatch(/Theme.*Restore card/);
+  expect(ready).toContain('can’t be on the same card');
+  expect(refunded).not.toMatch(/ThemeDownload zip/);
+  expect(refunded).toContain('Restore cardDownload zip');
+  expect(preparing).not.toContain('Download');
+  expect(button('Put on SD card')).toBeUndefined();
+  await click(host.querySelector('[aria-label="Download the restore card zip"]'));
+  expect(apiFetch).toHaveBeenCalledWith('/api/theme-orders/card-1/restore-download', { method: 'POST' });
+});
+
 test('the update goes into the cart once at its own price', async () => {
   orders = [ORDER];
   await mount(<ThemeDownloads />);
-  await click(button('Update my most recent card'));
+  await click(button('Update the look'));
   await click(button('Continue to payment'));
   act(() => root.unmount());
   root = createRoot(host);
   await mount(<ThemeDownloads />);
-  await click(button('Update my most recent card'));
+  await click(button('Update the look'));
   await click(button('Continue to payment'));
   const cart = JSON.parse(sessionStorage.getItem('ws_cart'));
   expect(cart).toHaveLength(1);

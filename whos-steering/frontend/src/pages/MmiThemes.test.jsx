@@ -16,7 +16,7 @@ jest.mock('@stripe/stripe-js', () => ({ loadStripe: jest.fn() }));
 
 // Made up.
 const VIN = 'WAUZZZ4G0EN000000';
-const OFFER = { open: true, refundText: 'Test refund rule', softwareText: 'Test software', restoreText: '' };
+const OFFER = { open: true, refundText: 'Test refund rule', softwareText: 'Test software' };
 const wait = () => act(async () => { await Promise.resolve(); });
 let root, host, answers;
 
@@ -140,7 +140,7 @@ test('the install page shows only the restart keys of the chosen car', async () 
   expect(host.textContent).not.toContain('Hold TONE');
 });
 
-test('the slider moves by keyboard and shows a plain placeholder without the original pictures', async () => {
+test('the slider moves by keyboard and shows the original Audi screen', async () => {
   await mount(<ThemeSlider theme={THEMES[0]} />);
   const slider = host.querySelector('[role="slider"]');
   const key = name => act(() => { slider.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); });
@@ -150,7 +150,7 @@ test('the slider moves by keyboard and shows a plain placeholder without the ori
   expect(slider.getAttribute('aria-valuenow')).toBe('5');
   key('End');
   expect(host.querySelector('.theme-slider').style.getPropertyValue('--pos')).toBe('100%');
-  if (!originalScreensReady) expect(host.textContent).toContain('Original Audi screen: photo coming soon');
+  if (originalScreensReady) expect(host.querySelector('img[alt="Original Audi Home screen"]')).not.toBeNull();
 });
 
 test('both pages are open to search engines', () => {

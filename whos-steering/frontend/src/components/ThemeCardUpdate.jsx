@@ -45,7 +45,7 @@ function PhotoSlot({ orderId, photo, added, onAdded, onBusy }) {
 }
 
 const TEXT = {
-  [update.productType]: ['Update my most recent card', 'Changed your car? Send the same six photos again, taken as the car looks now. We put the new look on your MMI screens and make you a new download for the same VIN. Your current download keeps working.', 'What did you change? (optional)'],
+  [update.productType]: ['Update the look of my car', 'Send the same six photos again, taken as the car looks now. We put the new look on your MMI screens and make you a new download for the same VIN. Your current download keeps working.', 'What did you change? (optional)'],
   [upgrade.productType]: ['Upgrade to Platinum', 'Send us six photos of your car. We make your artwork from them, with your paint, wheels, fitment and engine bay, plus a startup screen with your own car. You get a new download for the same VIN.', 'Anything we should know? (optional)'],
   paid: ['Send your Platinum photos', 'We make your artwork from these six photos. It takes 12–24 business hours after they are in.', 'Anything we should know? (optional)'],
 };

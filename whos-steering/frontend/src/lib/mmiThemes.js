@@ -50,6 +50,8 @@ export const isUpdateItem = item => isThemeItem(item) && item.config.productType
 const THEME_NAMES = [...Object.values(options.tiers), options.upgrade, options.update].map(product => product.name);
 export const isThemeName = name => THEME_NAMES.some(themeName => name?.startsWith(themeName));
 export const carImage = ({ car, color, optics }) => `/mmi-themes/cars/${car}/${color.toLowerCase().replace(' metallic', '').replace(/ /g, '-')}/${optics.toLowerCase().replace(' ', '-')}.webp`;
+// The Home screen of the Apex theme with this car, made from the pictures in its download.
+export const orderImage = ({ car, color, optics }) => `/mmi-themes/orders/${[car, color, optics].map(part => part.toLowerCase().replace(/ /g, '-')).join('/')}.webp`;
 export const themeCar = id => options.cars.find(car => car.id === id);
 export const themeMoney = cents => `$${(cents / 100).toFixed(2)}`;
 export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.years})`;

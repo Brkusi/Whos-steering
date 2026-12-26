@@ -21,9 +21,23 @@ function ThemeSettings() {
     setBusy(true);
     setMessage('');
     try {
-      const { refundText, softwareText, restoreText } = settings;
-      setSettings(await apiFetch('/api/theme-orders/admin/settings', { method: 'PUT', body: JSON.stringify({ salesOpen, refundText, softwareText, restoreText }) }));
+      const { refundText, softwareText } = settings;
+      setSettings(await apiFetch('/api/theme-orders/admin/settings', { method: 'PUT', body: JSON.stringify({ salesOpen, refundText, softwareText }) }));
       setMessage(salesOpen ? 'Saved. Customers can order now.' : 'Saved. Customers cannot order.');
+    } catch (problem) { setMessage(problem.message); } finally { setBusy(false); }
+  }
+  async function uploadRestore(event) {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    setBusy(true);
+    setMessage('Uploading…');
+    try {
+      const { url } = await post('restore-file');
+      await putFile(url, file, 'application/zip');
+      const { restoreFile, readiness } = await post('restore-file/check');
+      setSettings(current => ({ ...current, restoreFile, readiness }));
+      setMessage('The restore card file is ready for customers.');
     } catch (problem) { setMessage(problem.message); } finally { setBusy(false); }
   }
   return <div className="theme-admin-box">
@@ -33,7 +47,8 @@ function ThemeSettings() {
     <p>Prices: Gold {themeMoney(tiers.gold.priceCents)}, Platinum {themeMoney(tiers.platinum.priceCents)}, Platinum upgrade {themeMoney(upgrade.priceCents)}, card update {themeMoney(update.priceCents)}, SD card {themeMoney(sdCard.priceCents)}, restore card {themeMoney(restoreCard.priceCents)}.</p>
     {text('refundText', 'Refund rule, shown before payment', 'When can a customer get the money back?')}
     {text('softwareText', 'MMI software it needs, shown before payment', 'Which MMI software versions does it work with?')}
-    {text('restoreText', 'How to go back to the original look, shown in the questions', 'What does the customer have to do?')}
+    <p style={{ margin: '14px 0 8px' }}>Restore card file, the same for every customer: {settings.restoreFile ? 'uploaded. Customers see it beside each finished order.' : 'not uploaded yet. Choose WhosSteering-Restore-Card.zip.'}</p>
+    <label className="btn-outline" style={{ cursor: 'pointer' }}>{settings.restoreFile ? 'Replace the restore card file' : 'Upload the restore card file'}<input type="file" accept=".zip" disabled={busy} onChange={uploadRestore} className="theme-file" /></label>
     <div className="theme-orders-actions" style={{ marginTop: 18 }}>
       <button className="btn-outline" disabled={busy} onClick={() => save(settings.salesOpen)}>Save</button>
       <button className={settings.salesOpen ? 'btn-outline' : 'btn'} disabled={busy} onClick={() => save(!settings.salesOpen)}>{settings.salesOpen ? 'Close sales' : 'Save and open sales'}</button>

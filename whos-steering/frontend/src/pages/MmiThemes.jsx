@@ -5,6 +5,7 @@ import { useCart } from '../context';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
 import ThemeSlider from '../components/ThemeSlider';
 import { checkedVin } from '../components/ThemeVinFields';
+import { useHashScroll } from '../lib/useHashScroll';
 import { CONFIRMED_IN_CAR, isTestSite, originalScreensReady } from '../lib/mmiThemeSettings';
 import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
 import { themeProduct } from '../lib/mmiThemePrice';
@@ -78,7 +79,7 @@ function Compare({ car }) {
     <div className="theme-tabs" role="group" aria-label="Screen to compare">{Object.entries(SCREENS).map(([id, label]) => <button type="button" key={id} aria-pressed={screen === id} onClick={() => setScreen(id)}>{label}</button>)}</div>
     <ThemeSlider theme={theme} screen={screen} car={car} onNext={() => setIndex(current => (current + 1) % SLIDER_THEMES.length)} />
     <div className="theme-names" role="group" aria-label="Theme to compare">{THEMES.map(item => <button type="button" key={item.id} aria-pressed={item === theme} onClick={() => setIndex(SLIDER_THEMES.indexOf(item))}>{item.name}</button>)}</div>
-    <p className="theme-note">{originalScreensReady && 'Original Audi screen: a screenshot from our own A6. '}WhosSteering? screen: a rendering of our software with sample data.</p>
+    <p className="theme-note">{originalScreensReady && 'Original Audi screen: a photo from our own A6. '}WhosSteering? screen: a rendering of our software with sample data.</p>
   </section>;
 }
 
@@ -148,6 +149,7 @@ function Packages({ tier, setTier }) {
     <table className="mmi-compare" aria-label="Gold and Platinum features">
       <thead><tr><th scope="col">Features and add-ons</th><th scope="col">Gold</th><th scope="col">Platinum</th></tr></thead>
       <tbody>{FEATURES.map(([text, gold]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>✓ {text.includes('$') ? 'Available' : 'Included'}</td></tr>)}
+        <tr><th scope="row">Restore card file to download, brings back the original Audi look</th><td>✓ Included</td><td>✓ Included</td></tr>
         <tr><th scope="row">Prebuilt SD card with standard shipping in the contiguous U.S. (optional)</th><td>+{themeMoney(sdCard.priceCents)}</td><td>+{themeMoney(sdCard.priceCents)}</td></tr>
         <tr><th scope="row">Restore card with standard shipping in the contiguous U.S. (optional)</th><td>+{themeMoney(restoreCard.priceCents)}</td><td>+{themeMoney(restoreCard.priceCents)}</td></tr></tbody>
     </table>
@@ -234,7 +236,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
       <p>Choose a prebuilt SD card and we’ll ship it with your package loaded. It arrives ready to insert, with no copying or formatting. The download is in your account as well.</p>
       <label className="mmi-check"><input id="mmi-sd" type="checkbox" checked={cards.sdCard} onChange={event => setCards({ ...cards, sdCard: event.target.checked })} /> <span>Add a prebuilt SD card for {themeMoney(sdCard.priceCents)}, including standard shipping within the contiguous U.S.</span></label>
       <h3>Restore card</h3>
-      <p>A separate card that brings back the original Audi look, shipped to you. Keep it in case you sell the car or want to go back.</p>
+      <p>A separate card that brings back the original Audi look. The file is included with every package, so you can make this card yourself. Or we ship it to you, ready to insert.</p>
       <label className="mmi-check"><input id="mmi-restore" type="checkbox" checked={cards.restoreCard} onChange={event => setCards({ ...cards, restoreCard: event.target.checked })} /> <span>Add a restore card for {themeMoney(restoreCard.priceCents)}, including standard shipping within the contiguous U.S.</span></label>
     </section>
     <section id="purchase"><div className="mmi-purchase">
@@ -274,19 +276,7 @@ export default function MmiThemes() {
     setTestSite(isTestSite());
     apiFetch('/api/theme-orders/offer').then(setOffer, () => setOffer({ open: false }));
   }, []);
-  // This page loads after the address does, so a link to a section needs help.
-  useEffect(() => {
-    if (!window.location.hash) return undefined;
-    const section = document.getElementById(window.location.hash.slice(1));
-    const go = () => section?.scrollIntoView?.({ behavior: 'instant' });
-    go();
-    // Late fonts and pictures move the page. Go there once more, unless the visitor scrolled.
-    const stop = () => clearTimeout(timer);
-    const timer = setTimeout(go, 700);
-    const moves = ['wheel', 'touchstart', 'keydown', 'pointerdown'];
-    moves.forEach(name => window.addEventListener(name, stop, { once: true, passive: true }));
-    return () => { stop(); moves.forEach(name => window.removeEventListener(name, stop)); };
-  }, [testSite]);
+  useHashScroll(testSite);
   const set = (key, value) => setBuild(current => ({ ...current, [key]: value }));
   const questions = [
     ['Do I need a replacement screen?', 'No. The software uses your factory MMI display, rotary knob and buttons.'],
@@ -294,10 +284,10 @@ export default function MmiThemes() {
     ['Can I change themes after I install?', 'Yes. While parked, open Setup MMI, then Themes, to switch without restarting.'],
     ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. V1 updates are included at no additional cost.</>],
     ['How do I upgrade from Gold?', <>Sign in to the account you bought Gold with. Next to your order, you can upgrade for {themeMoney(upgrade.priceCents)}.</>],
-    ['I changed my car. Can the screen change, too?', <>Yes, with Platinum. Choose “Update my most recent card” in your account, send the same six photos again, and get a new download for {themeMoney(THEME_OPTIONS.update.priceCents)}.</>],
+    ['I changed my car. Can the screen change, too?', <>Yes, with Platinum. Choose “Update the look” in your account, send the same six photos again, and get a new download for {themeMoney(THEME_OPTIONS.update.priceCents)}.</>],
     ['How long does the install take?', <>Up to 35 minutes, with the car parked and the MMI on the whole time. See <Link to={INSTALL_PATH}>all the steps</Link>.</>],
     ['What if “Install complete” never appears?', <>Leave the card in and the MMI on. If nothing changes after 35 minutes, contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order number and your MMI software version.</>],
-    ['How do I go back to the original look?', <>{offer?.restoreText || <>Please ask <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> before you order.</>} You can add a <a href="#delivery">restore card</a> to your order for {themeMoney(restoreCard.priceCents)}, shipped to you.</>],
+    ['How do I go back to the original look?', <>With the restore card. It puts Audi’s own screens back and removes everything we added. The file is in your account with every order, with <Link to={`${INSTALL_PATH}#restore`}>steps to use it</Link>. You can also add a <a href="#delivery">ready-made restore card</a> for {themeMoney(restoreCard.priceCents)}, shipped to you.</>],
     CONFIRMED_IN_CAR.spanishAndFrench && ['Which languages are included?', 'English, Spanish and French. The themes follow the language set in the MMI.'],
     ['Is this an Audi product?', 'No. Who’s Steering is independent and is not affiliated with, sponsored by or endorsed by AUDI AG.'],
   ].filter(Boolean);
@@ -330,8 +320,8 @@ export default function MmiThemes() {
         <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong> with a <strong>Master Boot Record (MBR)</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, check MBR in Disk Management.</p>
         <p><a href="https://www.google.com/search?q=full+size+16GB+32GB+SDHC+SD+memory+card+near+me" target="_blank" rel="noopener noreferrer">Find the right SD card near me ↗</a></p>
         <ol>
-          <li>Download the installer from <Link to="/account">your account</Link> and unzip it.</li>
-          <li>Copy everything in it straight onto the card, not inside a folder. Eject the card safely.</li>
+          <li>Download the theme from <Link to="/account">your account</Link> and unzip it. The restore card file is there as well. Put it on a second card, never on the same one.</li>
+          <li>In Chrome or Edge on a computer, “Put on SD card” in your account does this for you. Otherwise copy everything in it straight onto the card, not inside a folder. Eject the card safely.</li>
           <li>Park the car, turn the MMI on and wait 3 full minutes. Then insert the card.</li>
           <li>When the screen asks for it, restart the MMI with the keys below and leave the card in.</li>
           <li>Wait for <strong>“Install complete”</strong>, up to 35 minutes. Then take out the card and restart once more.</li>
