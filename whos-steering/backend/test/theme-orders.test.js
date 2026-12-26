@@ -177,7 +177,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   }
   const PICK = { productType: 'mmi-theme', tier: 'gold', car: 'a6', color: 'Mythos Black', optics: 'Black optics', mmiVersion: 'HN+R_US_AU_P0609', factorySoftware: true };
   const line = (changes = {}) => ({
-    name: 'Theme', price: 69.99, quantity: 1, config: { ...PICK },
+    name: 'Theme', price: 79.99, quantity: 1, config: { ...PICK },
     vin: VIN, vinRepeat: VIN, vinConfirmed: true, ...changes,
   });
   const checkout = (token, cartItems, extra = {}) => call('POST', '/api/checkout/create-intent', token, { cartItems, customer: { email: 'typed@example.com' }, ...extra });
@@ -283,7 +283,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const capture = value => { paypalOrder.purchase_units[0].payments = { captures: [{ id: 'cap', status: 'COMPLETED', amount: { currency_code: 'USD', value } }] }; };
     capture('1.00');
     assert.equal((await send()).status, 500);
-    capture('69.99');
+    capture('79.99');
     paypalSignature = 'FAILURE';
     assert.equal((await send()).status, 400);
     assert.equal(await status2(), 'pending');
@@ -468,10 +468,10 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await checkout(null, [wheel], { promoCode: 'safe' });
     const plain = [...intents.values()].at(-1).amount;
     await checkout(buyer, [wheel, line()], { promoCode: 'safe' });
-    assert.equal([...intents.values()].at(-1).amount, plain + 6999);
+    assert.equal([...intents.values()].at(-1).amount, plain + 7999);
 
     emails.length = 0;
-    const [platinum] = await buy(line({ price: 109.99, config: { ...PICK, tier: 'platinum' } }));
+    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum' } }));
     await flushEmails();
     assert.equal(emails.filter(mail => /Send us the photos/.test(mail.subject)).length, 1);
     assert.equal(platinum.needsPhotos, true);
@@ -500,7 +500,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   });
 
   await t.test('the prebuilt SD card ships in the contiguous US and the order waits for shipping', async () => {
-    const card = line({ price: 104.98, config: { ...PICK, sdCard: true } });
+    const card = line({ price: 114.98, config: { ...PICK, sdCard: true } });
     const address = { name: 'Test', address1: '1 Main St', city: 'New York', state: 'NY', zip: '10001', country: 'US' };
     for (const shippingAddress of [undefined, { ...address, zip: '' }, { ...address, state: 'hi' }, { ...address, country: 'CA' }]) {
       assert.equal((await checkout(buyer, [card], { shippingAddress })).status, 400);
@@ -510,10 +510,10 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const item = (await mine()).find(row => row.orderId === body.orderId);
     assert.equal(item.sdCard, true);
     assert.equal((await deliver(item)).status, 200);
-    const restore = config => line({ price: 94.98, config: { ...PICK, restoreCard: true, ...config } });
+    const restore = config => line({ price: 104.98, config: { ...PICK, restoreCard: true, ...config } });
     assert.equal((await checkout(buyer, [restore()])).status, 400);
     assert.equal((await checkout(buyer, [restore()], { shippingAddress: address })).status, 200);
-    assert.equal([...intents.values()].at(-1).amount, 9498);
+    assert.equal([...intents.values()].at(-1).amount, 10498);
     assert.equal((await checkout(buyer, [restore({ restoreCard: 'yes' })], { shippingAddress: address })).status, 409);
     const { rows: [order] } = await pool.query('SELECT status,shipping_city FROM orders WHERE id=$1', [body.orderId]);
     assert.deepEqual(order, { status: 'in_build', shipping_city: 'New York' });
@@ -532,7 +532,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     for (const url of ['admin/orders', 'admin/settings', 'my']) assert.equal((await call('GET', `/api/theme-orders/${url}`, code)).status, 401);
 
     const [gold] = await buy();
-    const [platinum] = await buy(line({ price: 109.99, config: { ...PICK, tier: 'platinum' } }));
+    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum' } }));
     const { body: list } = await help('orders');
     assert.deepEqual(list.map(row => row.orderNumber), [gold.orderNumber]);
     assert.equal(list[0].vinLast4, '0001');

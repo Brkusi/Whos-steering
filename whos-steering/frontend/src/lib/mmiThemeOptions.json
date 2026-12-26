@@ -18,8 +18,8 @@
   "colors": ["Daytona Gray", "Floret Silver", "Glacier White", "Glacier White Metallic", "Goodwood Green", "Misano Red", "Moonlight Blue", "Moonlight Blue Graphite", "Mythos Black", "Nardo Gray", "Sepang Blue"],
   "optics": ["Black optics", "Aluminium optics"],
   "tiers": {
-    "gold": { "name": "Audi MMI 3G+ Gold", "priceCents": 6999 },
-    "platinum": { "name": "Audi MMI 3G+ Platinum", "priceCents": 10999 }
+    "gold": { "name": "Audi MMI 3G+ Gold", "priceCents": 7999 },
+    "platinum": { "name": "Audi MMI 3G+ Platinum", "priceCents": 11999 }
   },
   "upgrade": { "productType": "mmi-theme-upgrade", "name": "Audi MMI Platinum Upgrade", "priceCents": 5999 },
   "update": { "productType": "mmi-theme-update", "name": "MMI Card Update", "priceCents": 1999 },

@@ -79,7 +79,7 @@ export default function ThemeCardUpdate({ order, onClose, onSent }) {
       nav('/checkout');
     } catch (problem) { setError(problem.message); setSaving(false); }
   }
-  const cardChoice = (key, text, card) => <label className="theme-check"><input type="checkbox" checked={cards[key]} onChange={event => setCards({ ...cards, [key]: event.target.checked })} /><span>{text} for {themeMoney(card.priceCents)}, shipped within the contiguous U.S.</span></label>;
+  const cardChoice = (key, text, card) => <label className="theme-check"><input type="checkbox" checked={cards[key]} onChange={event => setCards({ ...cards, [key]: event.target.checked })} /><span>{text} for {themeMoney(card.priceCents)} (optional). Free shipping within the contiguous U.S.</span></label>;
   return <form className="theme-update" onSubmit={submit}>
     <h4>{title}</h4>
     {order.photoRequest && <p className="theme-photo-request"><strong>We need a better photo:</strong> {order.photoRequest}</p>}

@@ -29,12 +29,10 @@ export const THEMES = [
   ['18-car-tower', 'Car Tower', '#ff8a2b', 'A car elevator that moves to a new floor for each menu item.'],
 ].map(([id, name, accent, text]) => ({ id, name, accent, text, number: id.slice(0, 2) }));
 
-const FEATURED = ['04-night-run', '18-car-tower', '17-smoke-show', '16-blackout', '10-dawn-to-dusk', '07-light-glacier'];
-export const FEATURED_THEMES = FEATURED.map(id => THEMES.find(theme => theme.id === id));
-export const SLIDER_THEMES = [...FEATURED_THEMES, ...THEMES.filter(theme => !FEATURED.includes(theme.id))];
+export const FEATURED_THEMES = ['04-night-run', '18-car-tower', '17-smoke-show', '16-blackout', '10-dawn-to-dusk', '07-light-glacier'].map(id => THEMES.find(theme => theme.id === id));
 
 export const EXAMPLE_CARS = [
-  { id: 'black-a6', label: 'Black A6', name: 'black A6' },
+  { id: 'black-a6', label: 'Creator’s car', name: 'the creator’s car, a black A6' },
   { id: 'blue-rs6-avant', label: 'Blue RS6 Avant', name: 'RS6 Avant in Sepang Blue, black optics' },
   { id: 'gray-s8-plus', label: 'Gray S8 plus', name: 'S8 plus in Daytona Gray, black optics' },
 ];

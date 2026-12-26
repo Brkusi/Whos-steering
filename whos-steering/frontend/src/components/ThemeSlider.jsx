@@ -104,7 +104,7 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
 
   return <div className="theme-slider" ref={root} style={{ '--accent': theme.accent }}>
     <div className="theme-slider-labels">
-      <span>Original Audi screen{car === 'black-a6' ? '' : ' (from an A6)'}</span>
+      <span>Audi’s original screen, creator’s car</span>
       <span>WhosSteering? {theme.name}</span>
     </div>
     <div className="theme-slider-frame" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>

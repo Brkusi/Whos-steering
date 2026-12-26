@@ -1,13 +1,16 @@
 // The switches for the theme page. Everything here is safe to change by hand.
 // The theme pictures are kept by browsers for a day, see netlify.toml.
 
-// Audi's original screens, 800x480, photographed in our own car and straightened.
+// Audi's original screens, made from photos of our own MMI: straightened and cleaned up,
+// with the words set again in a similar typeface exactly where they were.
 // Set originalScreensReady to false to take the slider off the live site.
+// Our own MMI has two extra Drive Select modes, Efficiency and Race, that stock U.S. cars
+// do not have. The page says whose car it is.
 // Never use a drawn or downloaded Audi screen.
 export const originalScreensReady = true;
 export const ORIGINAL_SCREENS = {
-  'home': '/mmi-themes/before/home-before.webp',
-  'drive-select': '/mmi-themes/before/drive-select-before.webp',
+  'home': '/mmi-themes/before/home-factory.webp',
+  'drive-select': '/mmi-themes/before/drive-select-factory.webp',
 };
 
 // [CONFIRM] Hidden until each one is checked in the car.

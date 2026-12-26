@@ -25,12 +25,12 @@ A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kep
 
 | | Price | |
 |---|---|---|
-| Gold | $69.99 | 18 themes with our standard car pictures |
-| Platinum | $109.99 | The same, made from six photos of the customer's own car |
+| Gold | $79.99 | 18 themes with our standard car pictures |
+| Platinum | $119.99 | The same, made from six photos of the customer's own car |
 | Platinum upgrade | $59.99 | For a finished Gold order |
 | Card update | $19.99 | For a finished Platinum order, after changes to the car |
-| Prebuilt SD card | +$34.99 | Shipped within the contiguous U.S. |
-| Restore card | +$24.99 | Shipped within the contiguous U.S., for any package |
+| Prebuilt SD card | +$34.99 | Optional, free shipping within the contiguous U.S. |
+| Restore card | +$24.99 | Optional, free shipping within the contiguous U.S., for any package |
 
 Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The server uses the same file. Promo codes do not apply.
 
@@ -62,7 +62,7 @@ Admin, Theme downloads lists what is missing: refund rule, MMI software, the res
 
 `frontend/src/lib/mmiThemeSettings.js`:
 
-- `originalScreensReady`: shows the before and after slider. The original screens are photos from our own car in `public/mmi-themes/before/`.
+- `originalScreensReady`: shows the before and after view in the themes section. The original screens in `public/mmi-themes/before/` are cleaned-up photos of our own car. Its Drive Select has two modes, Efficiency and Race, that stock U.S. cars do not have.
 - `CONFIRMED_IN_CAR`: features that stay hidden until they are checked in the car.
 
 Cars, years, colors and trims: `frontend/src/lib/mmiThemeOptions.json`, used by the page and by the server.
