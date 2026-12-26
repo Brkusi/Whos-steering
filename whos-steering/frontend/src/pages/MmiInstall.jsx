@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { SUPPORT_EMAIL, THEMES_PATH, THEME_OPTIONS, orderedCarName, themeCar } from '../lib/mmiThemes';
+import { INSTALL_PATH, SUPPORT_EMAIL, THEMES_PATH, THEME_OPTIONS, orderedCarName, themeCar } from '../lib/mmiThemes';
 import SdCardSteps, { OneCardEach } from '../components/SdCardSteps';
 import { useHashScroll } from '../lib/useHashScroll';
 import './MmiThemes.css';
@@ -16,16 +16,19 @@ export default function MmiInstall() {
   useEffect(() => { if (themeCar(params.get('car'))) setCarId(params.get('car')); }, [params]);
   useHashScroll();
   const car = themeCar(carId);
+  const here = hash => `${INSTALL_PATH}${car ? `?car=${carId}` : ''}${hash}`;
   const keys = <p className="theme-keys">{car ? RESTART[car.restart] : 'Choose your car above to see which keys to use.'}</p>;
   return <main className="themes-page mmi3g"><section className="theme-section theme-install">
     <h1>Install your themes</h1>
     <p>You need the download from your <Link to="/account">account</Link>, an SD card and a parked car. If we shipped you a prebuilt card, start with “In the car”. The install takes up to 35 minutes, and the MMI must stay on the whole time.</p>
     <div className="theme-form" style={{ margin: '26px 0 10px', maxWidth: 420 }}><div><label className="fl" htmlFor="install-car">Your car</label><select className="fi" id="install-car" value={carId} onChange={event => setCarId(event.target.value)}><option value="">Choose your car to see its restart keys</option>{THEME_OPTIONS.cars.map(item => <option key={item.id} value={item.id}>{orderedCarName(item)}</option>)}</select></div></div>
     <h2 id="sd-card">Get the SD card ready</h2>
+    <p>These steps take you from the zip you downloaded to a finished card. They are the same for the theme and the restore file.</p>
     <OneCardEach />
-    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you.</p>
+    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you. Other browsers, such as Brave, Firefox and Safari, can’t write to a card.</p>
     <SdCardSteps />
-    <h2>In the car</h2>
+    <p className="theme-keys"><strong>Is your card ready?</strong> Theme card: <Link to={here('#in-the-car')}>install it in the car</Link>. Restore card: <Link to={here('#restore')}>go back to the original look</Link>.</p>
+    <h2 id="in-the-car">In the car</h2>
     <ol>
       <li><strong>Park the car</strong>Park somewhere safe with enough time. The MMI must stay on for the whole install, up to 35 minutes.</li>
       <li><strong>Insert the card</strong>Turn the MMI on and wait 3 full minutes. Then put in the SD card.</li>

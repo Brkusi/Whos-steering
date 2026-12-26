@@ -88,10 +88,19 @@
 .theme-files { display: grid; gap: 10px; margin-top: 16px; }
 .theme-file-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px 20px; padding: 14px 16px; border: 1px solid var(--b); }
 .theme-file-row > p, .theme-card-ask { flex-basis: 100%; }
+.theme-zip { display: grid; justify-items: center; gap: 4px; }
+.theme-zip a { padding: 6px 0; font-size: 15px; }
+.theme-file-row > .theme-orders-actions { align-items: flex-start; }
+@media (max-width: 600px) {
+  .theme-file-row > strong { flex-basis: 100%; }
+  .theme-zip { justify-items: start; }
+}
 .theme-file-row progress { display: block; width: 100%; height: 12px; margin-top: 8px; accent-color: var(--y); }
 .theme-download .theme-card-done { color: #7fdc93; }
 .theme-download .theme-file-row .theme-error { color: #ff8a73; }
 .theme-card-ask { padding: 12px 14px; border: 1px solid var(--y); }
+.theme-download .theme-card-note { padding: 12px 14px; border-left: 3px solid var(--y); background: rgba(255, 255, 255, .05); }
+.theme-card-note strong { display: block; color: #fff; margin-bottom: 4px; }
 .theme-card-ask p { margin-bottom: 12px; overflow-wrap: anywhere; }
 
 .theme-download-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; align-items: start; }

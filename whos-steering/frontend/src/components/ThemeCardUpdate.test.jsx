@@ -58,9 +58,13 @@ test('a finished order offers the theme and the restore card with the steps', as
   expect(ready).toMatch(/Theme.*Restore card/);
   expect(ready).toContain('can’t be on the same card');
   expect(refunded).not.toMatch(/ThemeDownload zip/);
-  expect(refunded).toContain('Restore cardDownload zip');
+  expect(refunded).toContain('Restore cardDownload zipHow to put this zip on your SD card');
+  const steps = [...host.querySelectorAll('.theme-zip a')].map(link => link.getAttribute('href'));
+  expect(steps).toEqual(Array(3).fill('/products/audi-mmi-3g-themes/install?car=a6#sd-card'));
   expect(preparing).not.toContain('Download');
   expect(button('Put on SD card')).toBeUndefined();
+  expect(ready).toContain('Open this page in Chrome or Edge on a computer. Brave,');
+  expect(preparing).not.toContain('Chrome or Edge');
   await click(host.querySelector('[aria-label="Download the restore card zip"]'));
   expect(apiFetch).toHaveBeenCalledWith('/api/theme-orders/card-1/restore-download', { method: 'POST' });
 });
