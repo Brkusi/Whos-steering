@@ -5,7 +5,7 @@ import MmiThemes from './MmiThemes';
 import MmiInstall from './MmiInstall';
 import Checkout from './Checkout';
 import RefundPolicy from './RefundPolicy';
-import { MMI_REFUND_RULE } from '../lib/mmiRules';
+import { GOLD_WAIT, MMI_REFUND_RULE } from '../lib/mmiRules';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
@@ -68,6 +68,7 @@ test('an open offer puts the chosen package in the cart, with its cards and with
   answers['/api/theme-orders/offer'] = OFFER;
   await mount(<MmiThemes />);
   expect(host.textContent).toContain('Test refund rule');
+  expect(host.querySelector('.mmi-purchase').textContent).toContain(GOLD_WAIT);
   act(() => button('Add to cart').click());
   expect(host.querySelector('.mmi-purchase [role="alert"]').textContent).toContain('select your model');
   type(host.querySelector('#mmi-car'), 's8-plus');
@@ -79,6 +80,7 @@ test('an open offer puts the chosen package in the cart, with its cards and with
   type(host.querySelector('#mmi-version'), 'HN+R_US_AU_P0609');
   act(() => host.querySelector('#mmi-factory').click());
   act(() => host.querySelectorAll('.mmi-package input')[1].click());
+  expect(host.querySelector('.mmi-purchase').textContent).not.toContain(GOLD_WAIT);
   act(() => host.querySelector('#mmi-sd').click());
   act(() => host.querySelector('#mmi-restore').click());
   act(() => button('Add to cart').click());

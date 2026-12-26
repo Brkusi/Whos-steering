@@ -196,7 +196,7 @@ async function workStarted(client, orderId) {
 function customerEmail(kind, row) {
   const [subject, body, button] = {
     photos: ['We need a better photo of your car', `Please log in and replace the photo. ${escapeHtml(row.photo_request || '')}`, 'Replace the photo'],
-    paid: ['We are preparing your theme files', `We are preparing your files. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. We will email you when they are ready to download.`, 'View your order'],
+    paid: ['We are preparing your theme files', `We are preparing your files. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. We will email you when they are ready to download.${row.tier === 'gold' ? ' It can take up to 12 hours after your payment, but it is typically quick.' : ''}`, 'View your order'],
     ...(row.tier === 'platinum' && !row.update_photos && { paid: ['Send us the photos of your car', 'Thank you for your Platinum order. Please log in and send us six photos of your car. We make your artwork from them within 12 to 24 business hours after they arrive.', 'Send your photos'] }),
     ready: ['Your theme files are ready', `Your files are ready to download from your account. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. The restore card file, which brings back the original Audi look, is there as well. Your account shows how to get your SD cards ready.`, 'Go to your account'],
     vin_problem: ['Please check your VIN', `There is a problem with the VIN on your order. It ends in ${row.vin.slice(-4)}. Please log in and check it, so we can prepare your files.`, 'Check your VIN'],

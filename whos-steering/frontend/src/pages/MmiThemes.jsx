@@ -11,6 +11,7 @@ import { useMotion } from '../lib/motion';
 import { useHashScroll } from '../lib/useHashScroll';
 import { CONFIRMED_IN_CAR, isTestSite, originalScreensReady } from '../lib/mmiThemeSettings';
 import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
+import { GOLD_WAIT } from '../lib/mmiRules';
 import { themeProduct } from '../lib/mmiThemePrice';
 import {
   EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, SCREENS, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEMES_WAITLIST,
@@ -159,6 +160,7 @@ function Packages({ tier, setTier }) {
         <tr><th scope="row">Prebuilt SD card, free shipping in the contiguous U.S.</th><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td></tr>
         <tr><th scope="row">Restore card, free shipping in the contiguous U.S.</th><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td></tr></tbody>
     </table>
+    <div className="mmi-note"><strong>Gold files are typically ready quickly</strong><p>{GOLD_WAIT} We email you when you can download them.</p></div>
     <div className="mmi-note"><strong>Platinum artwork takes 12–24 business hours</strong><p>The time starts when your six photos are in. Check your email in case we need a clearer photo or a better angle. See the <a href="#photos">photo guide</a>.</p></div>
     <p>All V1 updates are free for Gold and Platinum. Live gauges and support for select OBD setups, including Dyno Spectrum DS1, are in development and have no date yet.</p>
     <a className="mmi-primary" href="#purchase">Continue to purchase</a>
@@ -266,6 +268,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
         <p><strong>You need a Who’s Steering account for every MMI purchase.</strong> You can create one at checkout.</p>
         <ol>{steps.map(([id, text, done]) => <li key={id} className={done ? 'done' : undefined}><a href={`#${id}`}>{text}</a>{done && <span aria-label="done"> ✓</span>}</li>)}</ol>
         <p className="mmi-total"><span>{product.name}</span> <strong>{themeMoney(product.priceCents)}</strong></p>
+        {tier === 'gold' && <div className="mmi-note"><strong>After you pay, we prepare your Gold files.</strong><p>{GOLD_WAIT}</p></div>}
         {tier === 'platinum' && <div className="mmi-note"><strong>After you pay, send us your six photos in your account.</strong><p>Allow 12–24 business hours from then for your artwork.</p></div>}
         <dl><dt>MMI software it needs</dt><dd><MmiRule text={offer.softwareText} /></dd></dl>
         <details><summary>Refund rules</summary><MmiRule text={offer.refundText} /></details>
@@ -305,7 +308,7 @@ export default function MmiThemes() {
     ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed. Within 14 days of your order, we correct it at no charge.'],
     ['Can I get a refund?', <>Yes, if your MMI is not supported and you tell us within 14 days, before you install, or if the install does not finish and we cannot solve it. Once the software is installed in a supported car, the order is automatically ineligible. See <Link to="/refund-policy#mmi-software">the refund rules</Link>.</>],
     ['Can I change themes after I install?', 'Yes. While parked, open Setup MMI, then Themes, to switch without restarting.'],
-    ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. V1 updates are included at no additional cost.</>],
+    ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. With Gold, it can take up to 12 hours after your payment, but it is typically quick. With Platinum, allow 12–24 business hours after your six photos are in. V1 updates are included at no additional cost.</>],
     ['How do I upgrade from Gold?', <>Sign in to the account you bought Gold with. Next to your order, you can upgrade for {themeMoney(upgrade.priceCents)}.</>],
     ['I changed my car. Can the screen change, too?', <>Yes, with Platinum. Choose “Update the look” in your account, send the same six photos again, and get a new download for {themeMoney(THEME_OPTIONS.update.priceCents)}.</>],
     ['How long does the install take?', <>Up to 35 minutes, with the car parked and the MMI on the whole time. See <Link to={INSTALL_PATH}>all the steps</Link>.</>],
