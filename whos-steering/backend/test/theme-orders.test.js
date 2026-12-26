@@ -519,6 +519,62 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.deepEqual(order, { status: 'in_build', shipping_city: 'New York' });
   });
 
+  await t.test('the order helper works on open Gold orders and nothing else', async () => {
+    await pool.query("UPDATE theme_orders SET state='ready' WHERE state<>'ready'");
+    const access = (method, token = admin) => call(method, '/api/theme-orders/admin/helper', token, method === 'POST' ? {} : undefined);
+    assert.equal((await access('POST', buyer)).status, 403);
+    const { body: { code: oldCode } } = await access('POST');
+    const { body: { code } } = await access('POST');
+    const { rows: [saved] } = await pool.query('SELECT * FROM theme_settings');
+    assert.doesNotMatch(JSON.stringify(saved), new RegExp(code));
+    const help = (action, body, token = code) => call(body ? 'POST' : 'GET', `/api/theme-helper/${action}`, token, body);
+    for (const token of [null, admin, oldCode, `${code}x`]) assert.equal((await help('orders', undefined, token)).status, 401);
+    for (const url of ['admin/orders', 'admin/settings', 'my']) assert.equal((await call('GET', `/api/theme-orders/${url}`, code)).status, 401);
+
+    const [gold] = await buy();
+    const [platinum] = await buy(line({ price: 109.99, config: { ...PICK, tier: 'platinum' } }));
+    const { body: list } = await help('orders');
+    assert.deepEqual(list.map(row => row.orderNumber), [gold.orderNumber]);
+    assert.equal(list[0].vinLast4, '0001');
+    assert.doesNotMatch(JSON.stringify(list), new RegExp(`${VIN}|example.com`));
+    for (const action of ['start', 'upload', 'upload/check', 'release']) assert.equal((await help(`${platinum.id}/${action}`, { vin: VIN, vinLast4: '0001' })).status, 409);
+
+    assert.deepEqual((await help(`${gold.id}/start`, {})).body, { orderNumber: gold.orderNumber, carZip: 'A6 (C7, 2012-2015) - Mythos Black - Black optics.zip', vin: VIN });
+    assert.equal((await help(`${gold.id}/release`, { vinLast4: '0001' })).status, 409);
+    const upload = async (vin, content) => {
+      const { status, body } = await help(`${gold.id}/upload`, { vin });
+      if (status !== 200) return status;
+      files.set(body.url.split('/').pop(), content);
+      return (await help(`${gold.id}/upload/check`, {})).status;
+    };
+    // Same last four characters, another car.
+    const sameEnd = 'WUAZZZ4G2EN000001';
+    assert.equal(await upload(sameEnd, orderZip(gold.orderNumber)), 409);
+    assert.equal(await upload(VIN, orderZip('WS-1-1')), 400);
+    assert.equal(await upload(VIN, orderZip(gold.orderNumber)), 200);
+    assert.equal((await help('orders')).body[0].uploaded, true);
+    await act(gold.id, 'vin', { vin: sameEnd, vinRepeat: sameEnd, vinConfirmed: true });
+    assert.equal((await help(`${gold.id}/release`, { vinLast4: '0001' })).status, 409);
+    assert.equal(await upload(sameEnd, orderZip(gold.orderNumber)), 200);
+    await flushEmails();
+    emails.length = 0;
+    assert.equal((await help(`${gold.id}/release`, { vinLast4: '0001' })).status, 200);
+    await flushEmails();
+    assert.equal(emails.filter(mail => /ready/.test(mail.subject)).length, 1);
+    assert.equal((await call('POST', `/api/theme-orders/${gold.id}/download`, buyer)).status, 200);
+    assert.equal((await help(`${gold.id}/upload`, { vin: sameEnd })).status, 409);
+    assert.deepEqual((await help('orders')).body, []);
+
+    assert.ok((await call('GET', '/api/theme-orders/admin/settings', admin)).body.helper.usedAt);
+    await pool.query("UPDATE customers SET is_admin=FALSE WHERE email='admin@example.com'");
+    assert.equal((await help('orders')).status, 401);
+    await pool.query("UPDATE customers SET is_admin=TRUE WHERE email='admin@example.com'");
+    assert.equal((await help('orders')).status, 200);
+    assert.equal((await access('DELETE')).body.helper, null);
+    assert.equal((await help('orders')).status, 401);
+    assert.doesNotMatch(logged.join('\n'), new RegExp(`${VIN}|${sameEnd}|${code}`));
+  });
+
   await t.test('cancelling before work starts still works', async () => {
     const [item] = await buy();
     assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 200);
