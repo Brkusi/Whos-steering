@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
-import { INSTALL_PATH } from '../lib/mmiThemes';
+import { INSTALL_PATH, THEME_OPTIONS, themeMoney } from '../lib/mmiThemes';
+import ThemeCardUpdate from './ThemeCardUpdate';
 import ThemeVinFields, { EMPTY_VIN, vinProblem } from './ThemeVinFields';
 import './ThemeOrders.css';
 
@@ -18,6 +19,7 @@ function ThemeDownload({ order, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const [correcting, setCorrecting] = useState(false);
+  const [updating, setUpdating] = useState(false);
   const [vin, setVin] = useState(EMPTY_VIN);
   const [error, setError] = useState('');
   const [state, help] = STATES[order.state] || [order.state, ''];
@@ -46,14 +48,16 @@ function ThemeDownload({ order, onChanged }) {
   }
   return <article className="theme-download">
     <div className="theme-download-row">
-      <div><h3>{order.detail}</h3><p>Theme order {order.orderNumber}, VIN ending in {order.vinLast4}</p><p className="theme-state">{state}</p>
+      <div><h3>{order.detail}</h3><p>{order.isUpdate ? 'Card update' : 'Theme order'} {order.orderNumber}, VIN ending in {order.vinLast4}</p><p className="theme-state">{state}</p>
         {order.correctionRequested ? <p>We are checking the new VIN you sent.</p> : help && <p>{help}</p>}</div>
       <div className="theme-orders-actions">
         {order.state === 'ready' && <button className="btn" onClick={download} disabled={busy}>{busy ? 'Starting…' : 'Download'}</button>}
         {order.canCorrectVin && !correcting && <button className="btn-outline" onClick={() => setCorrecting(true)}>Correct the VIN</button>}
+        {order.update && !updating && <button className="btn-outline" onClick={() => setUpdating(true)}>Update my most recent card, {themeMoney(THEME_OPTIONS.update.priceCents)}</button>}
       </div>
     </div>
     {order.state === 'ready' && <p><Link to={`${INSTALL_PATH}?car=${order.car}`}>How to install it</Link></p>}
+    {order.update && updating && <ThemeCardUpdate order={order} onClose={() => { setUpdating(false); onChanged(); }} />}
     {correcting && <form onSubmit={correct}><ThemeVinFields value={vin} onChange={setVin} error={error} /><div className="theme-orders-actions" style={{ marginTop: 16 }}><button className="btn" disabled={busy}>{busy ? 'Sending…' : 'Send the new VIN'}</button><button type="button" className="btn-outline" onClick={() => { setCorrecting(false); setVin(EMPTY_VIN); setError(''); }}>Cancel</button></div></form>}
     {message && <p role="status">{message}</p>}
   </article>;

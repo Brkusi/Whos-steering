@@ -12,6 +12,12 @@ VIN-locked theme downloads, sold at `/products/audi-mmi-3g-themes`.
 
 Files are kept in the private Supabase bucket `theme-downloads`, which the server creates. The free Supabase plan allows 50 MB per file and 1 GB in total.
 
+## Card updates for platinum members
+
+For customers who changed their car. In Admin, Theme downloads, "Make platinum member" on any of their theme orders turns it on. Their account then shows "Update my most recent card" on each card that is ready. They send the six reference photos again, pay, and the update arrives in Admin as its own order with its own number. The car and VIN come from the card that is updated. After that, the steps are the same as above.
+
+The price and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The photos are kept in the same private bucket under `photos/`. Updates can be ordered while theme sales are closed.
+
 ## Before sales can open
 
 Admin, Theme downloads lists what is missing: price, refund rule, MMI software, the way back to the original look, storage, email and payment webhooks. Sales stay closed until all of it is there, and they can be closed again at any time.

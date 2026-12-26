@@ -7,9 +7,11 @@ const { SITE, emailHeading, emailButton, emailOrderNumber } = require('./email-t
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
 
+const updates = require('./theme-updates');
+
 const PAID_STATUSES = ['paid', 'in_build', 'quality_check', 'shipped', 'delivered'];
 const reject = (status, message) => Object.assign(new Error(message), { status });
-const isThemeItem = item => item?.config?.productType === options.productType;
+const isThemeItem = item => [options.productType, options.update.productType].includes(item?.config?.productType);
 const carLabel = id => {
   const car = options.cars.find(option => option.id === id);
   return `Audi ${car.label} ${car.years}`;
@@ -19,10 +21,11 @@ const themeDetail = line => `${carLabel(line.car)} · ${line.color} · ${line.op
 let initialization;
 function initialize() {
   initialization ||= (async () => {
-    const migration = await fs.readFile(path.join(__dirname, '../db/migrations/20261226_theme_orders.sql'), 'utf8');
+    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql']
+      .map(name => fs.readFile(path.join(__dirname, '../db/migrations', name), 'utf8')));
     await transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(8391207)');
-      await client.query(migration);
+      for (const migration of migrations) await client.query(migration);
     });
   })().catch(error => {
     initialization = null;
@@ -69,12 +72,18 @@ async function prepareCheckout(authorization, cartItems) {
     throw reject(401, 'Sign in to your account to order a theme package.');
   }
   const settings = await getSettings();
-  if (!settings.sales_open) throw reject(409, 'Theme packages are not on sale yet.');
+  if (!settings.sales_open && cartItems.some(item => isThemeItem(item) && !updates.isUpdateItem(item))) throw reject(409, 'Theme packages are not on sale yet.');
   const { rows: [customer] } = await pool.query('SELECT id,email FROM customers WHERE id=$1', [userId]);
   if (!customer) throw reject(401, 'Sign in to your account to order a theme package.');
 
   const lines = new Map();
   for (const item of cartItems.filter(isThemeItem)) {
+    if (updates.isUpdateItem(item)) {
+      const line = await transaction(client => updates.checkoutLine(client, item, customer.id));
+      if ([...lines.values()].some(other => other.updatesId === line.updatesId)) throw reject(400, 'Add one update for each card.');
+      lines.set(item, line);
+      continue;
+    }
     const { car, color, optics } = item.config;
     if (!options.cars.some(option => option.id === car) || !options.colors.includes(color) || !options.optics.includes(optics)) {
       throw reject(400, 'Choose your car, color and trim again.');
@@ -83,17 +92,17 @@ async function prepareCheckout(authorization, cartItems) {
     if (Math.round(Number(item.price) * 100) !== settings.price_cents) {
       throw reject(409, 'The price of the theme package changed. Remove it from your cart and add it again.');
     }
-    lines.set(item, { car, color, optics, vin: readVin(item) });
+    lines.set(item, { car, color, optics, vin: readVin(item), name: options.name, priceCents: settings.price_cents });
   }
-  return { email: customer.email, priceCents: settings.price_cents, lines };
+  return { email: customer.email, lines };
 }
 
 async function saveLines(client, orderId, lines) {
   const { rows: [{ number }] } = await client.query("SELECT nextval('theme_order_number_seq') AS number");
   for (const [index, line] of lines.entries()) {
     await client.query(
-      `INSERT INTO theme_orders(order_id,order_item_id,order_number,car,color,optics,vin) VALUES($1,$2,$3,$4,$5,$6,$7)`,
-      [orderId, line.orderItemId, `WS-${number}-${index + 1}`, line.car, line.color, line.optics, line.vin]
+      `INSERT INTO theme_orders(order_id,order_item_id,order_number,car,color,optics,vin,updates_id,update_note,update_photos) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+      [orderId, line.orderItemId, `WS-${number}-${index + 1}`, line.car, line.color, line.optics, line.vin, line.updatesId || null, line.updateNote || null, line.updatePhotos || null]
     );
   }
 }

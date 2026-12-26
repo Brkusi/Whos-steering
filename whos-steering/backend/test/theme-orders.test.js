@@ -359,6 +359,67 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal(after.state, 'queued');
   });
 
+  await t.test('platinum members update a finished card with new photos for 19.99', async () => {
+    const { update } = require('../../frontend/src/lib/mmiThemeOptions.json');
+    const [card] = await buy();
+    const find = async id => (await mine()).find(row => row.id === id);
+    const send = (action, body, token = buyer) => call('POST', `/api/theme-orders/${card.id}/update${action}`, token, body);
+    const cart = (changes = {}) => ({ name: 'x', price: 19.99, quantity: 1, config: { productType: 'mmi-theme-update', themeOrderId: card.id }, ...changes });
+    const photo = async (slot, content = Buffer.from('ffd8ffe000', 'hex')) => {
+      const { status, body } = await send('/photo', { slot });
+      assert.equal(status, 200, JSON.stringify(body));
+      const name = body.url.split('/upload/')[1];
+      files.set(name, content);
+      return { name, check: await send('/photo/check', { slot }) };
+    };
+    assert.equal((await act(card.id, 'platinum', { platinum: true }, buyer)).status, 403);
+    assert.equal((await act(card.id, 'platinum', { platinum: true })).status, 200);
+    assert.equal((await find(card.id)).update, null);
+    await deliver(card);
+    assert.deepEqual((await find(card.id)).update.photos, []);
+    await act(card.id, 'platinum', { platinum: false });
+    assert.equal((await find(card.id)).update, null);
+    assert.equal((await send('/photo', { slot: 'side' })).status, 403);
+    await act(card.id, 'platinum', { platinum: true });
+
+    assert.equal((await send('/photo', { slot: 'side' }, stranger)).status, 404);
+    assert.equal((await send('/photo', { slot: '__proto__' })).status, 400);
+    assert.equal((await photo('side', Buffer.from('<html>'))).check.status, 400);
+    const first = await photo('side');
+    for (const { id } of update.photos.slice(1)) assert.equal((await photo(id)).check.status, 200);
+    const second = await photo('side');
+    assert.equal(files.has(first.name), false);
+    assert.equal((await send('', { note: 'New wheels' })).status, 200);
+
+    const sales = salesOpen => call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen, priceCents: 19900, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    await sales(false);
+    assert.equal((await checkout(null, [cart()])).status, 401);
+    assert.equal((await checkout(stranger, [cart()])).status, 404);
+    for (const bad of [{ price: 1 }, { quantity: 2 }, { config: { productType: 'mmi-theme-update', themeOrderId: 'x' } }]) {
+      assert.ok([400, 409].includes((await checkout(buyer, [cart(bad)])).status));
+    }
+    assert.equal((await checkout(buyer, [cart(), cart()])).status, 400);
+    const [order] = await buy(cart({ vin: OTHER_VIN }));
+    assert.equal([...intents.values()].at(-1).amount, 1999);
+    assert.equal(order.vinLast4, '0001');
+    assert.equal(order.isUpdate, true);
+    assert.equal((await find(card.id)).update, null);
+    assert.equal((await checkout(buyer, [cart()])).status, 403);
+
+    const row = (await call('GET', '/api/theme-orders/admin/orders', admin)).body.find(item => item.id === order.id);
+    assert.deepEqual(row.update, { orderNumber: card.orderNumber, note: 'New wheels' });
+    assert.equal(row.vin, VIN);
+    const photos = `/api/theme-orders/admin/${order.id}/photos`;
+    assert.equal((await call('GET', photos, buyer)).status, 403);
+    const links = (await call('GET', photos, admin)).body;
+    assert.equal(links.length, 6);
+    assert.ok(links[0].url.endsWith(second.name));
+    assert.equal((await deliver(order)).status, 200);
+    assert.equal((await call('POST', `/api/theme-orders/${order.id}/download`, buyer)).status, 200);
+    assert.deepEqual((await find(order.id)).update.photos, []);
+    await sales(true);
+  });
+
   await t.test('cancelling before work starts still works', async () => {
     const [item] = await buy();
     assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 200);

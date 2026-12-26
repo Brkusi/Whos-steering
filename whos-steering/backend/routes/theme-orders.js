@@ -8,6 +8,7 @@ const { sanitizeText } = require('../lib/security');
 const storage = require('../lib/theme-storage');
 const { checkPackage } = require('../lib/theme-package');
 const themes = require('../lib/theme-orders');
+const updates = require('../lib/theme-updates');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
 
@@ -57,10 +58,13 @@ router.use(authRequired);
 router.get('/my', handle(async req => {
   const { rows } = await pool.query(
     `SELECT t.*,o.status AS order_status,
-       EXISTS(SELECT 1 FROM theme_vin_changes v WHERE v.theme_order_id=t.id AND v.status='requested') AS correction_requested
-     FROM theme_orders t JOIN orders o ON o.id=t.order_id
+       EXISTS(SELECT 1 FROM theme_vin_changes v WHERE v.theme_order_id=t.id AND v.status='requested') AS correction_requested,
+       (${updates.CAN_UPDATE}) AS can_update,d.note AS draft_note,d.photos AS draft_photos
+     FROM theme_orders t JOIN orders o ON o.id=t.order_id JOIN customers c ON c.id=o.customer_id
+     LEFT JOIN theme_update_drafts d ON d.theme_order_id=t.id
      WHERE o.customer_id=$1 AND o.status NOT IN ('pending','payment_processing') ORDER BY t.created_at DESC,t.order_number`, [req.user.id]
   );
+  const { refund_text: refundText } = await themes.getSettings();
   return rows.map(row => ({
     id: row.id,
     orderId: row.order_id,
@@ -71,6 +75,12 @@ router.get('/my', handle(async req => {
     state: themes.publicState(row),
     correctionRequested: row.correction_requested,
     canCorrectVin: themes.canCorrectVin(row),
+    isUpdate: Boolean(row.update_photos),
+    update: row.can_update ? {
+      note: row.draft_note || '',
+      photos: Object.entries(row.draft_photos || {}).filter(([, photo]) => photo.checked).map(([slot]) => slot),
+      refundText,
+    } : null,
   }));
 }));
 
@@ -99,6 +109,24 @@ router.post('/:id/download', handle(async req => transaction(async client => {
   await client.query('INSERT INTO theme_downloads(theme_order_id) VALUES($1)', [row.id]);
   return { url };
 })));
+
+const photoLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 60 });
+
+router.post('/:id/update/photo', photoLimit, handle(async req => {
+  const { path, obsolete } = await transaction(client => updates.startPhoto(client, req.params.id, req.user.id, req.body?.slot));
+  await removeFiles(obsolete);
+  return { url: await storage.uploadUrl(path) };
+}));
+
+router.post('/:id/update/photo/check', photoLimit, handle(async req => {
+  await transaction(client => updates.checkPhoto(client, req.params.id, req.user.id, req.body?.slot));
+  return { ok: true };
+}));
+
+router.post('/:id/update', handle(async req => {
+  await transaction(client => updates.saveNote(client, req.params.id, req.user.id, req.body?.note));
+  return { ok: true };
+}));
 
 router.use('/admin', adminRequired, currentAdmin);
 
@@ -160,7 +188,8 @@ router.put('/admin/settings', handle(async req => {
 router.get('/admin/orders', handle(async req => {
   const waiting = req.query.view !== 'all';
   const { rows } = await pool.query(
-    `SELECT t.*,o.status AS order_status,c.email,
+    `SELECT t.*,o.status AS order_status,c.email,c.platinum,
+       (SELECT u.order_number FROM theme_orders u WHERE u.id=t.updates_id) AS updates_number,
        (SELECT max(d.created_at) FROM theme_downloads d WHERE d.theme_order_id=t.id) AS last_download,
        (SELECT count(*)::int FROM theme_downloads d WHERE d.theme_order_id=t.id) AS downloads,
        (SELECT json_agg(json_build_object('id',v.id,'oldVin',v.old_vin,'newVin',v.new_vin,'status',v.status,'createdAt',v.created_at) ORDER BY v.created_at DESC)
@@ -178,6 +207,8 @@ router.get('/admin/orders', handle(async req => {
       shopOrder: row.order_id.slice(0, 8).toUpperCase(),
       detail: themes.themeDetail(row),
       carZip: `${car.label} (${car.chassis}, ${car.years.replace('–', '-')}) - ${row.color} - ${row.optics}.zip`,
+      platinum: row.platinum,
+      update: row.update_photos ? { orderNumber: row.updates_number, note: row.update_note } : null,
       vin: row.vin,
       vinWarning: vinNeedsSecondLook(row.vin),
       email: row.email,
@@ -200,6 +231,17 @@ const adminAction = work => handle(async req => {
   await removeFiles(obsolete || []);
   return { ok: true };
 });
+
+router.get('/admin/:id/photos', handle(async req => {
+  const { rows: [row] } = await pool.query('SELECT order_number,update_photos FROM theme_orders WHERE id=$1', [req.params.id]);
+  if (!row?.update_photos) throw reject(404, 'This order has no photos.');
+  return updates.photoLinks(row);
+}));
+
+router.post('/admin/:id/platinum', adminAction(async (client, row, req) => {
+  if (typeof req.body?.platinum !== 'boolean') throw reject(400, 'Choose whether this customer is a platinum member.');
+  await client.query('UPDATE customers SET platinum=$2 WHERE id=$1', [row.customer_id, req.body.platinum]);
+}));
 
 router.post('/admin/:id/start', adminAction(async (client, row, req) => {
   await themes.startPreparing(client, row, req.user.id);
@@ -264,6 +306,7 @@ router.post('/admin/:id/confirm', adminAction(async (client, row, req) => {
   if (!row.upload_path || !row.upload_checked) throw reject(409, 'Upload the zip first.');
   if (req.body?.vinLast4 !== row.vin.slice(-4)) throw reject(409, 'The VIN on this order changed. Refresh the list.');
   await client.query("UPDATE theme_orders SET state='ready',file_path=upload_path,upload_path=NULL,upload_checked=FALSE WHERE id=$1", [row.id]);
+  await client.query('DELETE FROM theme_update_drafts WHERE theme_order_id=$1', [row.updates_id]);
   await themes.queueEmail(client, row.id, 'ready');
   const { rowCount: unfinished } = await client.query(
     `SELECT 1 FROM order_items i LEFT JOIN theme_orders t ON t.order_item_id=i.id

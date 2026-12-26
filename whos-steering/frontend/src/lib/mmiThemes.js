@@ -42,7 +42,8 @@ export const themeImage = (theme, screen = 'home', car = 'black-a6') => `/mmi-th
 export const themeLoop = theme => `/mmi-themes/loops/${theme.id}.webp`;
 export const themeAlt = (theme, screen, car) => `${theme.name} theme, ${SCREENS[screen]} screen, ${EXAMPLE_CARS.find(item => item.id === car).name}`;
 
-export const isThemeItem = item => item.config?.productType === options.productType;
+export const isUpdateItem = item => item.config?.productType === options.update.productType;
+export const isThemeItem = item => item.config?.productType === options.productType || isUpdateItem(item);
 export const themeCar = id => options.cars.find(car => car.id === id);
 export const themeMoney = cents => `$${(cents / 100).toFixed(2)}`;
 export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.years})`;
