@@ -24,12 +24,12 @@ const carZip = line => {
   const car = options.cars.find(option => option.id === line.car);
   return `${car.label} (${car.chassis}, ${car.years.replace('–', '-')}) - ${line.color} - ${line.optics}.zip`;
 };
-const themeDetail = line => `${carLabel(line.car)} · ${line.color} · ${line.optics}`;
+const themeDetail = line => `${line.is_test ? 'TEST ORDER · ' : ''}${carLabel(line.car)} · ${line.color} · ${line.optics}`;
 
 let initialization;
 function initialize() {
   initialization ||= (async () => {
-    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql', '20261226_theme_packages.sql', '20261226_theme_restore.sql', '20261226_theme_helper.sql']
+    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql', '20261226_theme_packages.sql', '20261226_theme_restore.sql', '20261226_theme_helper.sql', '20261226_theme_test_order.sql']
       .map(name => fs.readFile(path.join(__dirname, '../db/migrations', name), 'utf8')));
     await transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(8391207)');

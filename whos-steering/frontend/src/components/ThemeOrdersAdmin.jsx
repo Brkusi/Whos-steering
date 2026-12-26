@@ -59,12 +59,13 @@ function ThemeSettings() {
 
 const day = value => new Date(value).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
 
-export function OrderHelper() {
+export function OrderHelper({ onChanged }) {
+  const [testOrder, setTestOrder] = useState(null);
   const [access, setAccess] = useState(undefined);
   const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(({ helper }) => setAccess(helper), problem => setMessage(problem.message)); }, []);
+  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(({ helper, testOrder: made }) => { setAccess(helper); setTestOrder(made); }, problem => setMessage(problem.message)); }, []);
   async function run(work) {
     setBusy(true);
     setMessage('');
@@ -81,6 +82,12 @@ export function OrderHelper() {
     setAccess(helper);
     setMessage('Disconnected. The old code no longer works.');
   });
+  const changeTest = method => run(async () => {
+    const { testOrder: made } = await apiFetch('/api/theme-orders/admin/test-order', { method });
+    setTestOrder(made);
+    setMessage(made ? `Test order ${made} is ready. Press Refresh in the helper on your PC.` : 'The test order and its files are gone.');
+    await onChanged?.();
+  });
   return <div className="theme-admin-box">
     <h2>Order helper on your PC</h2>
     <p>It locks each Gold order to the VIN on your PC, uploads the zip here and releases it when you say so.</p>
@@ -93,6 +100,10 @@ export function OrderHelper() {
       {access && <button className="btn-outline" disabled={busy} onClick={disconnect}>Disconnect</button>}
     </div>
     {access && !code && <p style={{ marginTop: 10 }}>A new code replaces the one your PC uses now.</p>}
+    <p style={{ marginTop: 18 }}>{testOrder ? `Test order ${testOrder} is in your own account. Remove it when you are done.` : 'Try the helper with a free test order in your own account. It has a made-up VIN, and customers never see it.'}</p>
+    <div className="theme-orders-actions" style={{ marginTop: 10 }}>
+      <button className="btn-outline" disabled={busy} onClick={() => changeTest(testOrder ? 'DELETE' : 'POST')}>{testOrder ? 'Remove the test order' : 'Make a test order'}</button>
+    </div>
     <p role="status" style={{ marginTop: 12 }}>{message}</p>
   </div>;
 }
@@ -193,7 +204,7 @@ export default function ThemeOrdersAdmin() {
     {!orders && !error && <p role="status">Loading…</p>}
     {orders?.length === 0 && <p style={{ marginBottom: 26 }}>{view === 'waiting' ? 'Nothing is waiting. New paid orders show up here, oldest first.' : 'No theme orders yet.'}</p>}
     {orders?.map(order => <ThemeAdminOrder key={order.id} order={order} onChanged={load} />)}
-    <OrderHelper />
+    <OrderHelper onChanged={load} />
     <ThemeSettings />
   </div>;
 }

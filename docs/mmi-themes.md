@@ -19,6 +19,7 @@ A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kep
 - The code opens these calls only: list open Gold orders, start one, upload its zip, release it. It never opens the admin pages.
 - The server keeps a hash of the code. A new code replaces the old one, and "Disconnect" ends it.
 - The list holds the last 4 characters of each VIN. The full VIN is sent once an order is started, when the customer can no longer change it.
+- "Make a test order" in the same box adds one free order with a made-up VIN to the admin's own account. "Remove the test order" deletes it and its files.
 - Platinum orders, card updates, VIN problems and open VIN corrections stay in admin.
 
 ## Packages
