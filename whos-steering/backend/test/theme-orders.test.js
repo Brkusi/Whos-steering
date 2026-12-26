@@ -79,7 +79,7 @@ test('the restore card check refuses theme packages and folders', async () => {
 
 test('theme orders from checkout to download', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL is not set' }, async t => {
   Object.assign(process.env, {
-    DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
+    DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RENDER: 'true', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
     STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYPAL_ENABLED: 'true', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', PAYPAL_WEBHOOK_ID: 'x',
     SUPABASE_URL: 'http://localhost:1', SUPABASE_SERVICE_KEY: 'x',
   });
@@ -164,10 +164,13 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   const { rows: [exAdmin] } = await pool.query("INSERT INTO customers(email) VALUES('former@example.com') RETURNING id");
   const formerAdmin = jwt.sign({ id: exAdmin.id, isAdmin: true }, 'test');
 
+  // Each call comes from its own address, so the checkout limit per address doesn't stop this long test.
+  let calls = 0;
   async function call(method, url, token, body, headers = {}) {
+    calls += 1;
     const response = await fetch(`http://localhost:3987${url}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.${calls >> 8}.${calls & 255}`, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
       body: typeof body === 'string' ? body : body && JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() };
