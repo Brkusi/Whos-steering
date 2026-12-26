@@ -1,4 +1,3 @@
-const crypto = require('node:crypto');
 const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
@@ -140,20 +139,16 @@ router.post('/:id/update', handle(async req => {
 router.use('/admin', adminRequired, currentAdmin);
 
 async function readiness(settings) {
-  const storageReady = await storage.ensureBucket().then(() => true, error => {
-    console.error('Theme storage is not ready:', error.message);
-    return false;
-  });
   const paypalOn = process.env.PAYPAL_ENABLED === 'true';
-  return [
+  const rows = [
     ['Refund rule', Boolean(settings.refund_text)],
     ['MMI software it needs', Boolean(settings.software_text)],
     ['Restore card file', Boolean(settings.restore_file)],
-    ['Private file storage (Supabase)', storageReady],
     ['Email (Resend)', mailReady()],
     ['Stripe payments and webhook', Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET)],
     ...(paypalOn ? [['PayPal webhook', Boolean(process.env.PAYPAL_WEBHOOK_ID)]] : []),
   ].map(([label, ready]) => ({ label, ready }));
+  return [...rows, ...await storage.readiness()];
 }
 
 async function settingsView() {
@@ -191,7 +186,7 @@ router.put('/admin/settings', handle(async req => {
 }));
 
 router.post('/admin/restore-file', handle(async () => {
-  const path = `restore/${crypto.randomUUID()}.zip`;
+  const path = storage.newPath('zip', 'restore/');
   const url = await storage.uploadUrl(path);
   const { restore_upload: previous } = await themes.getSettings();
   await pool.query('UPDATE theme_settings SET restore_upload=$1 WHERE singleton', [path]);

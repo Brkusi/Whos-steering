@@ -1,4 +1,3 @@
-const crypto = require('node:crypto');
 const storage = require('./theme-storage');
 const { sanitizeText } = require('./security');
 const { photos: SLOTS, upgrade, update } = require('../../frontend/src/lib/mmiThemeOptions.json');
@@ -47,7 +46,7 @@ async function startPhoto(client, id, customerId, slotName) {
   const slot = readSlot(slotName);
   const card = await findCard(client, id, customerId);
   const { photos } = await draftOf(client, card.id);
-  const path = `photos/${crypto.randomUUID()}.jpg`;
+  const path = storage.newPath('jpg', 'photos/');
   const old = photos[slot]?.path;
   const { rowCount: inUse } = await client.query('SELECT 1 FROM theme_orders WHERE updates_id=$1 AND update_photos->>$2=$3 LIMIT 1', [card.id, slot, old || '']);
   await savePhotos(client, card.id, { ...photos, [slot]: { path, checked: false } });

@@ -1,4 +1,13 @@
+const crypto = require('node:crypto');
 const { createClient } = require('@supabase/supabase-js');
+const r2 = require('./r2');
+
+// New files go to Cloudflare R2 once its settings are in Render. Their path starts
+// with r2/. Files from before stay in the Supabase bucket and keep working.
+const R2 = 'r2/';
+const SITE = 'https://whossteering.com';
+const inR2 = path => path.startsWith(R2);
+const r2Key = path => path.slice(R2.length);
 
 const BUCKET = 'theme-downloads';
 let client;
@@ -25,16 +34,21 @@ async function ensureBucket() {
   unwrap(await storage().createBucket(BUCKET, { public: false }));
 }
 
+const newPath = (extension, folder = '') => `${r2.missing().length ? '' : R2}${folder}${crypto.randomUUID()}.${extension}`;
+
 async function uploadUrl(path) {
+  if (inR2(path)) return r2.uploadUrl(r2Key(path));
   await ensureBucket();
   return unwrap(await bucket().createSignedUploadUrl(path)).signedUrl;
 }
 
 async function downloadUrl(path, seconds, filename) {
+  if (inR2(path)) return r2.downloadUrl(r2Key(path), seconds, filename);
   return unwrap(await bucket().createSignedUrl(path, seconds, { download: filename })).signedUrl;
 }
 
 async function remove(path) {
+  if (inR2(path)) { await r2.remove(r2Key(path)); return; }
   unwrap(await bucket().remove([path]));
 }
 
@@ -59,4 +73,19 @@ async function openFile(path) {
   };
 }
 
-module.exports = { ensureBucket, uploadUrl, downloadUrl, remove, openFile };
+// What Admin lists under file storage.
+async function readiness() {
+  const check = async (label, work) => ({ label, ready: await work().then(() => true, error => {
+    console.error(`${label} is not ready:`, error.message);
+    return false;
+  }) });
+  const missing = r2.missing();
+  if (missing.length === r2.NAMES.length) return [await check('Private file storage (Supabase)', ensureBucket)];
+  if (missing.length) return [{ label: `Cloudflare R2 settings in Render: ${missing.join(', ')}`, ready: false }];
+  return Promise.all([
+    check('Private file storage (Cloudflare R2)', async () => r2.checkAccess()),
+    check('Cloudflare R2 CORS policy for the website', async () => r2.checkWebsite(SITE)),
+  ]);
+}
+
+module.exports = { readiness, newPath, uploadUrl, downloadUrl, remove, openFile };

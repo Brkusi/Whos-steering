@@ -10,7 +10,28 @@ VIN-locked theme downloads, sold at `/products/audi-mmi-3g-themes`.
 4. Upload the zip. The server checks that it is a finished package for this order number and holds no key.
 5. Release it. The customer gets an email and downloads it from the account through a link that works for 10 minutes.
 
-Files are kept in the private Supabase bucket `theme-downloads`, which the server creates. The free Supabase plan allows 50 MB per file and 1 GB in total.
+## File storage
+
+Without R2 settings, files are kept in the private Supabase bucket `theme-downloads`, which the server creates. The free Supabase plan allows 50 MB per file and 1 GB in total.
+
+With `R2_BUCKET_URL`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` set in Render, every new file goes to a private Cloudflare R2 bucket instead (10 GB free). Its path in the database starts with `r2/`. Files that are already in Supabase stay there and keep working, so nothing has to be moved. Don't remove the R2 settings afterwards: the files in R2 could no longer be opened.
+
+- `R2_BUCKET_URL` is the "S3 API" address in the bucket's settings, with the bucket name at its end.
+- The key needs "Object Read & Write" for this bucket only. Keep public access (the r2.dev address and custom domains) off.
+- The bucket needs this CORS policy, or browsers can't send or read files:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://whossteering.com", "https://www.whossteering.com"],
+    "AllowedMethods": ["GET", "PUT"],
+    "AllowedHeaders": ["content-type", "cache-control"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Admin, Theme downloads shows whether the key and the CORS policy work.
 
 ## Order helper
 
