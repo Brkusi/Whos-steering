@@ -118,17 +118,17 @@ export default function Account() {
   };
 
   if (authLoading) return (
-    <div style={{ paddingTop: 88, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--y)', fontFamily: 'Arial, sans-serif', letterSpacing: .6 }}>LOADING...</div>
+    <div style={{ paddingTop: 88, display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100vh', color: 'var(--y)', fontFamily: 'Rajdhani, sans-serif', letterSpacing: .6 }}>LOADING...</div>
   );
   if (!user) return null;
 
   return (
-    <div className="account-page" style={{ paddingTop: 88, minHeight: '100vh', background: 'var(--d)' }}>
+    <div className="account-page" style={{ minHeight: '60vh', background: 'var(--d)' }}>
       {/* Header */}
-      <div className="account-hero" style={{ padding: '50px 40px 32px', borderBottom: '1px solid var(--b)', background: 'linear-gradient(180deg, rgba(232,184,0,.04) 0%, transparent 100%)', display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 16 }}>
+      <div className="account-hero" style={{ borderBottom: '1px solid var(--b)', background: 'linear-gradient(180deg, rgba(232,184,0,.04) 0%, transparent 100%)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
         <div>
-          <div style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--y)', marginBottom: 8 }}>Welcome Back</div>
-          <div className="account-hero__name" style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 48 }}>
+          <div className="theme-label">Welcome back</div>
+          <div className="account-hero__name" style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic' }}>
             {user.first_name ? `${user.first_name} ${user.last_name || ''}`.trim() : user.email}
           </div>
           <div style={{ fontSize: 14, color: 'var(--t)', marginTop: 4 }}>{user.email}</div>
@@ -142,9 +142,9 @@ export default function Account() {
       </div>
 
       {/* Orders */}
-      <div className="account-orders-shell" style={{ maxWidth: 960, margin: '0 auto', padding: '40px 24px' }}>
+      <div className="account-orders-shell">
         <ThemeDownloads />
-        <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 32, marginBottom: 24 }}>MY ORDERS</div>
+        <h2 className="account-title">My orders</h2>
 
         {cancelMessage && (
           <div style={{
@@ -164,9 +164,9 @@ export default function Account() {
         )}
 
         {ordersLoading ? (
-          <div style={{ color: 'var(--t)', fontFamily: 'Arial, sans-serif', letterSpacing: .6, fontSize: 14 }}>LOADING ORDERS...</div>
+          <div style={{ color: 'var(--t)', fontFamily: 'Rajdhani, sans-serif', letterSpacing: .6, fontSize: 14 }}>LOADING ORDERS...</div>
         ) : orders.length === 0 ? (
-          <div style={{ padding: '60px 0', textAlign: 'center' }}>
+          <div style={{ padding: '24px 0', textAlign: 'center' }}>
             <div style={{ fontSize: 48, opacity: .2, marginBottom: 16 }}>🛞</div>
             <div style={{ color: 'var(--t)', letterSpacing: .6, textTransform: 'uppercase', fontSize: 14, marginBottom: 20 }}>No orders yet</div>
             <Link to="/build"><button className="btn" style={{ clipPath: 'none' }}>BUILD YOUR FIRST WHEEL</button></Link>
@@ -186,7 +186,7 @@ export default function Account() {
                     onMouseEnter={e => e.currentTarget.style.background = '#242424'}
                     onMouseLeave={e => e.currentTarget.style.background = 'transparent'}>
                     <div className="account-order-meta" style={{ flex: 1, minWidth: 180 }}>
-                      <div style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, color: 'var(--y)', letterSpacing: .6 }}>#{order.id.slice(0, 8).toUpperCase()}</div>
+                      <div style={{ fontFamily: 'Rajdhani, sans-serif', fontSize: 14, color: 'var(--y)', letterSpacing: .6 }}>#{order.id.slice(0, 8).toUpperCase()}</div>
                       <div style={{ fontSize: 14, color: 'var(--t)', marginTop: 2 }}>{new Date(order.created_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
                     </div>
                     <span className="account-order-status" style={{ display: 'inline-block', padding: '4px 12px', fontSize: 14, letterSpacing: 1, fontWeight: 700, textTransform: 'uppercase', background: `${STATUS_COLORS[order.status]}22`, color: STATUS_COLORS[order.status], border: `1px solid ${STATUS_COLORS[order.status]}66` }}>

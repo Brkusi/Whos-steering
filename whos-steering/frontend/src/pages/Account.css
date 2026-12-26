@@ -1,13 +1,18 @@
 .account-page { width: 100%; max-width: 100vw; overflow-x: clip; }
-.account-hero__name { overflow-wrap: anywhere; }
+.account-page { font: 500 17px/1.45 Rajdhani, sans-serif; }
+.account-hero { gap: 12px 24px; padding: 18px max(24px, calc((100% - 1180px) / 2)) !important; }
+.account-hero__name { overflow-wrap: anywhere; font-size: 38px; line-height: 1; text-transform: uppercase; }
+.account-orders-shell { max-width: 1228px; margin: 0 auto; padding: 26px 24px 40px; }
+.account-title { margin-bottom: 14px; font: italic 900 36px/1.05 "Barlow Condensed", sans-serif; text-transform: uppercase; }
+.account-page :is(.btn, .btn-outline) { font-family: Orbitron, sans-serif !important; font-size: 12px !important; letter-spacing: .04em; text-transform: uppercase; }
+.account-page :is(.theme-downloads, .theme-vin, .theme-check, .theme-error, .theme-update, .theme-update *:not(h4, .btn, .btn-outline)) { font-family: Rajdhani, sans-serif; }
+.account-page :is(.theme-downloads, .theme-check, .theme-vin, .theme-error) { font-size: 17px; font-weight: 500; line-height: 1.45; }
+.account-page .theme-vin input.fi { font-family: ui-monospace, Menlo, Consolas, monospace; }
+.account-page :is(.theme-download h3, .theme-update h4) { font: italic 900 27px/1.05 "Barlow Condensed", sans-serif; text-transform: uppercase; }
+.account-page .theme-downloads { margin-bottom: 32px; }
 
 @media (max-width: 700px) {
-  .account-page { padding-top: 0 !important; }
-
-  .account-hero {
-    padding: 28px 18px 22px !important;
-    align-items: flex-start !important;
-  }
+  .account-hero { padding: 16px 12px !important; }
 
   .account-hero__name {
     font-size: 36px !important;
@@ -26,7 +31,7 @@
   }
 
   .account-orders-shell {
-    padding: 28px 12px 40px !important;
+    padding: 18px 12px 32px !important;
   }
 
   .account-order-header {

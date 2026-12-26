@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
-import { isThemeItem, THEME_OPTIONS } from '../lib/mmiThemes';
+import { isThemeItem, isThemeName } from '../lib/mmiThemes';
 
 const SUCCESS_ORDER_STATUSES = [
   'paid',
@@ -112,7 +112,7 @@ export default function OrderConfirmation() {
     };
   }, [orderId, paymentIntent, isPaypal]); // eslint-disable-line
 
-  const names = order?.items?.filter(Boolean).map(item => [THEME_OPTIONS.name, THEME_OPTIONS.update.name].includes(item.item_name)) || bought.current.map(isThemeItem);
+  const names = order?.items?.filter(Boolean).map(item => isThemeName(item.item_name)) || bought.current.map(isThemeItem);
   const hasThemes = names.includes(true);
   const downloadsOnly = hasThemes && !names.includes(false);
   const success = verification === 'success';
@@ -187,7 +187,7 @@ export default function OrderConfirmation() {
             </div>
 
             <div style={{ fontSize: 14, color: 'var(--t)', lineHeight: 1.9, marginBottom: 18 }}>
-              {hasThemes && <>Your themes: we lock your files to your VIN and email you when they are ready. You download them from your account.<br /></>}
+              {hasThemes && <>Your MMI package: we lock your files to your VIN and email you when they are ready. With Platinum, <Link to="/account">send us your six photos in your account</Link> first if you haven’t yet.<br /></>}
               {!downloadsOnly && <>🛡 Your wheel order is confirmed.<br />
               ⏱ Made-to-order wheels typically take <strong style={{ color: 'var(--w)' }}>3–5 weeks</strong> to build; in-stock wheels do not require a custom build.<br /></>}
               📧 For inquiries contact <a href="mailto:service@whossteering.com" style={{ color: 'var(--y)', textDecoration: 'none' }}>service@whossteering.com</a>

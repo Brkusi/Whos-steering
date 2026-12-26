@@ -1,4 +1,5 @@
-import {isThemeItem,isUpdateItem,THEME_OPTIONS} from '../lib/mmiThemes';
+import {isThemeItem} from '../lib/mmiThemes';
+import {themeProduct} from '../lib/mmiThemePrice';
 import {CLUSTER_OFFER} from '../lib/digitalCluster';
 import {lightingVariant,lightingQuantity} from '../lib/ambientLighting';
 import {infinitiAirbagPrice} from '../lib/infinitiAirbagConfiguration';
@@ -9,7 +10,7 @@ import { apiFetch, authToken, warmAccountService } from '../lib/api';
 export function currentCartItem(item) {
  const cfg=item.config||{};
  if(cfg.productType===CLUSTER_OFFER.productType)return {...item,price:CLUSTER_OFFER.priceCents/100};
- if(isUpdateItem(item))return {...item,price:THEME_OPTIONS.update.priceCents/100};
+ if(isThemeItem(item)){const product=themeProduct(cfg);return product?{...item,name:product.name,price:product.priceCents/100}:item;}
  if(cfg.productType==='ambient-lighting'){const v=lightingVariant(cfg.lightingVariant);return {...item,price:v?v.priceCents/100:0,quantity:lightingQuantity(item.quantity)};}
  if(cfg.productType==='airbag-cover')return {...item,price:infinitiAirbagPrice(cfg).total/100};
  if(!cfg.brand||cfg.productId||cfg.readyToShip)return item;
@@ -53,12 +54,6 @@ export function CartProvider({ children }) {
     return prev.map(i=>i.cartId===cartId?{...i,quantity:Math.min(quantity,100-others)}:i);
   }),[]);
 
-  // The price of the themes is set in the admin, so a cart can hold an old one.
-  const setThemePrice = useCallback(price => setItems(prev => {
-    const old = i => isThemeItem(i) && !isUpdateItem(i) && i.price !== price;
-    return prev.some(old) ? prev.map(i => old(i) ? {...i,price} : i) : prev;
-  }), []);
-
   const clearCart = useCallback(() => setItems([]), []);
 
   const total = items.reduce((s, i) => s + i.price*(i.quantity||1), 0);
@@ -69,7 +64,6 @@ export function CartProvider({ children }) {
       addItem,
       removeItem,
       updateQuantity,
-      setThemePrice,
       clearCart,
       total,
       count: items.reduce((n,i)=>n+(i.quantity||1),0),

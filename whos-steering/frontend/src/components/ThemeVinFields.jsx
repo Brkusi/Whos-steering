@@ -3,6 +3,9 @@ import { isAudiVin, normalizeVin, vinNeedsSecondLook } from '../lib/vin';
 
 export const EMPTY_VIN = { vin: '', vinRepeat: '', vinConfirmed: false };
 
+// The VIN that was checked on the product page, kept in memory only.
+export const checkedVin = { value: '' };
+
 export function vinProblem({ vin, vinRepeat, vinConfirmed }) {
   const first = normalizeVin(vin);
   if (!isAudiVin(first)) return 'Enter the full 17-character Audi VIN. A VIN never has the letters I, O or Q.';

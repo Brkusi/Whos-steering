@@ -1,12 +1,12 @@
 // The switches for the theme page. Everything here is safe to change by hand.
 
-// Audi's original screens, 800x480, from our own car. Put both files in
-// public/mmi-themes/before/ and set originalScreensReady to true: the slider
-// then goes live everywhere. Never use a drawn or downloaded Audi screen.
-export const originalScreensReady = false;
+// Audi's original screens, 800x480, photographed in our own car and straightened.
+// Set originalScreensReady to false to take the slider off the live site.
+// Never use a drawn or downloaded Audi screen.
+export const originalScreensReady = true;
 export const ORIGINAL_SCREENS = {
-  'home': '/mmi-themes/before/home-before.png',
-  'drive-select': '/mmi-themes/before/drive-select-before.png',
+  'home': '/mmi-themes/before/home-before.webp',
+  'drive-select': '/mmi-themes/before/drive-select-before.webp',
 };
 
 // [CONFIRM] Hidden until each one is checked in the car.

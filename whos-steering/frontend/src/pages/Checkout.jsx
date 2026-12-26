@@ -7,7 +7,8 @@ import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
 import { isThemeItem, isUpdateItem } from '../lib/mmiThemes';
-import ThemeVinFields, { EMPTY_VIN, vinProblem } from '../components/ThemeVinFields';
+import { shipsCard } from '../lib/mmiThemePrice';
+import ThemeVinFields, { EMPTY_VIN, checkedVin, vinProblem } from '../components/ThemeVinFields';
 import '../components/ThemeOrders.css';
 
 // Preferred env name matches frontend/.env.example.
@@ -170,25 +171,25 @@ export default function Checkout() {
   const [recoveryConsent,setRecoveryConsent]=useState(false);
   const [recoveryAvailable,setRecoveryAvailable]=useState(false);
   useEffect(()=>{trackSales('checkout_started');apiFetch('/api/sales/status').then(s=>setRecoveryAvailable(s.recovery)).catch(()=>{});},[]);
-  const { items, total, setThemePrice } = useCart();
+  const { items, total } = useCart();
   const themeItems = items.filter(isThemeItem);
   const hasThemes = themeItems.length > 0;
   // An update uses the car and VIN of the card it updates.
   const newThemes = themeItems.filter(item => !isUpdateItem(item));
   const hasNewThemes = newThemes.length > 0;
-  const downloadsOnly = hasThemes && themeItems.length === items.length;
+  const hasCard = themeItems.some(item => shipsCard(item.config));
+  const mmiOnly = hasThemes && themeItems.length === items.length;
+  const downloadsOnly = mmiOnly && !hasCard;
   // The VINs live only here, never in the cart or in browser storage.
   const [vins, setVins] = useState({});
+  const vinOf = item => vins[item.cartId] || (newThemes.length === 1 ? { ...EMPTY_VIN, vin: checkedVin.value } : EMPTY_VIN);
   const [vinErrors, setVinErrors] = useState({});
   const [themeOffer, setThemeOffer] = useState(null);
   const themesClosed = hasNewThemes && themeOffer?.open === false;
   useEffect(() => {
     if (!hasNewThemes) return;
-    apiFetch('/api/theme-orders/offer').then(offer => {
-      if (offer.open) setThemePrice(offer.priceCents / 100);
-      setThemeOffer(offer);
-    }, () => setThemeOffer(null));
-  }, [hasNewThemes, setThemePrice]);
+    apiFetch('/api/theme-orders/offer').then(setThemeOffer, () => setThemeOffer(null));
+  }, [hasNewThemes]);
   const hasCustomWheels = items.some(item => !isThemeItem(item) && item.config?.readyToShip !== true);
   const hasInStockWheels = items.some(item => item.config?.readyToShip === true);
   const { user } = useAuth();
@@ -220,7 +221,7 @@ export default function Checkout() {
   }, [user]);
 
   const promoDiscount = appliedPromo
-    ? total * (appliedPromo.percentOff / 100)
+    ? (total - themeItems.reduce((sum, item) => sum + item.price, 0)) * (appliedPromo.percentOff / 100)
     : 0;
 
   const displayedTotal = Math.max(0, total - promoDiscount);
@@ -277,7 +278,7 @@ export default function Checkout() {
     setInfoErrors(e);
     const wrongVins = {};
     newThemes.forEach(item => {
-      const problem = vinProblem(vins[item.cartId] || EMPTY_VIN);
+      const problem = vinProblem(vinOf(item));
       if (problem) wrongVins[item.cartId] = problem;
     });
     setVinErrors(wrongVins);
@@ -302,7 +303,7 @@ export default function Checkout() {
             price: item.price,
             quantity: item.quantity || 1,
             config: item.config || {},
-            ...(isThemeItem(item) ? vins[item.cartId] : {}),
+            ...(isThemeItem(item) && !isUpdateItem(item) ? vinOf(item) : {}),
           })),
           customer: { email: info.email, name: info.name },
           shippingAddress: {
@@ -362,7 +363,7 @@ export default function Checkout() {
           {/* Step 1 — info */}
           {step === 1 && hasThemes && !user && (
             <div className="checkout-step"><div className="theme-checkout-line" style={{ marginBottom: 0 }}>
-              <h2>Sign in to order themes</h2>
+              <h2>Sign in to order</h2>
               <p>Your files will be in your account, so you need one to order. Your cart stays as it is.</p>
               <Link className="btn" style={{ clipPath: 'none', display: 'inline-block' }} to="/login?next=/checkout">Sign in or create account</Link>
             </div></div>
@@ -371,7 +372,7 @@ export default function Checkout() {
             <div className="checkout-step">
               {newThemes.map(item => <div key={item.cartId} className="theme-checkout-line">
                 <h2>{item.name}</h2><p>{item.detail}</p>
-                <ThemeVinFields value={vins[item.cartId] || EMPTY_VIN} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
+                <ThemeVinFields value={vinOf(item)} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
               </div>)}
               {hasNewThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><p><strong>MMI software it needs:</strong> {themeOffer.softwareText}</p><p style={{ marginBottom: 0 }}><strong>Refunds:</strong> {themeOffer.refundText}</p></div>}
               {themesClosed && <p className="theme-error" role="alert" style={{ marginBottom: 16 }}>The MMI themes are not on sale at the moment. Remove them from your cart to order the rest.</p>}
@@ -442,7 +443,7 @@ export default function Checkout() {
           </div>
 
           {/* Promo code */}
-          <div style={{
+          {mmiOnly ? <p style={{ fontSize: 14, color: 'var(--t)', marginBottom: 16 }}>Promo codes do not apply to MMI packages.</p> : <div style={{
             padding: '14px 0 16px',
             borderBottom: '1px solid var(--b)',
             marginBottom: 16,
@@ -512,7 +513,7 @@ export default function Checkout() {
                 {promoMessage}
               </div>
             )}
-          </div>
+          </div>}
 
           <div style={{ borderTop: '1px solid var(--b)', paddingTop: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
@@ -543,13 +544,14 @@ export default function Checkout() {
             </div>
           </div>
           <div style={{ marginTop: 20, padding: '12px 0', borderTop: '1px solid var(--b)', fontSize: 14, color: 'var(--t)', lineHeight: 1.9 }}>
-            {!downloadsOnly && <>🛡 6 Month Warranty<br /></>}
-            {hasThemes && <>Themes: you download them from your account when your files are ready. We’ll email you.<br /></>}
+            {!mmiOnly && <>🛡 6 Month Warranty<br /></>}
+            {hasThemes && <>MMI package: you download it from your account when your files are ready. We’ll email you.<br /></>}
+            {hasCard && <>📦 We ship your card within the contiguous U.S.<br /></>}
             {hasCustomWheels && <>⏱ 3–5 Week Custom Build Time<br /></>}
             {hasInStockWheels && <>📦 In-stock wheels are already built<br /></>}
             {hasCustomWheels && <>📦 Made-to-order wheels ship when complete<br /></>}
             <span style={{ color: 'var(--y)' }}>↩ Cancellation:</span>{' '}
-            Orders may be canceled before order processing{downloadsOnly ? '' : ' / the build'} begins.
+            Orders may be canceled before order processing{mmiOnly ? '' : ' / the build'} begins.
             Once processing starts, cancellation is no longer available.
           </div>
         </div>

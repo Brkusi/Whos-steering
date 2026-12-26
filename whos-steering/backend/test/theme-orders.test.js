@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const zlib = require('node:zlib');
 const { normalizeVin, isAudiVin, vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
-const { checkPackage } = require('../lib/theme-package');
+const { checkPackage, checkRestoreCard } = require('../lib/theme-package');
 
 // Made-up VINs. The second has a check digit that does not fit.
 const VIN = 'WAUZZZ4G1DN000001';
@@ -22,6 +22,7 @@ function zip(files, { method = 8 } = {}) {
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(method, 10);
+    central.writeUInt32LE(zlib.crc32(content), 16);
     central.writeUInt32LE(body.length, 20);
     central.writeUInt16LE(name.length, 28);
     central.writeUInt32LE(offset, 42);
@@ -32,6 +33,7 @@ function zip(files, { method = 8 } = {}) {
   const list = Buffer.concat(directory);
   const end = Buffer.alloc(22);
   end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(directory.length / 2, 10);
   end.writeUInt32LE(list.length, 12);
   end.writeUInt32LE(offset, 16);
   return Buffer.concat([...parts, list, end]);
@@ -44,6 +46,7 @@ function pack(order) {
 }
 const orderZip = (order, prefix = '', extra = {}, settings) =>
   zip({ [`${prefix}run.sh`]: 'x', [`${prefix}ws.pub`]: 'x', [`${prefix}themes.wspack`]: pack(order), ...extra }, settings);
+const restoreZip = (prefix = '', extra = {}) => zip({ [`${prefix}run.sh`]: 'x', [`${prefix}copie_scr.sh`]: 'x', [`${prefix}restart/go-on.sh`]: 'x', ...extra });
 const asFile = buffer => ({ size: buffer.length, read: async (start, length) => buffer.subarray(start, start + length) });
 
 test('VIN rule accepts Audi VINs only and treats the check digit as a hint', () => {
@@ -66,9 +69,17 @@ test('package check accepts only the finished package of this order', async () =
 });
 
 // Needs an empty throwaway PostgreSQL database.
+test('the restore card check refuses theme packages and folders', async () => {
+  await checkRestoreCard(asFile(restoreZip()));
+  await assert.rejects(checkRestoreCard(asFile(orderZip('WS-1001-1'))), /theme package/);
+  await assert.rejects(checkRestoreCard(asFile(restoreZip('', { 'themes.wspack': 'x' }))), /theme package/);
+  await assert.rejects(checkRestoreCard(asFile(restoreZip('card/'))), /inside a folder/);
+  await assert.rejects(checkRestoreCard(asFile(zip({ 'run.sh': 'x' }))), /not the restore card/);
+});
+
 test('theme orders from checkout to download', { skip: !process.env.TEST_DATABASE_URL && 'TEST_DATABASE_URL is not set' }, async t => {
   Object.assign(process.env, {
-    DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
+    DATABASE_URL: process.env.TEST_DATABASE_URL, JWT_SECRET: 'test', PORT: '3987', RENDER: 'true', RESEND_API_KEY: 're_test', FRONTEND_URL: 'http://localhost:3000',
     STRIPE_SECRET_KEY: 'sk_test_x', STRIPE_WEBHOOK_SECRET: 'whsec_test', PAYPAL_ENABLED: 'true', PAYPAL_CLIENT_ID: 'x', PAYPAL_CLIENT_SECRET: 'x', PAYPAL_WEBHOOK_ID: 'x',
     SUPABASE_URL: 'http://localhost:1', SUPABASE_SERVICE_KEY: 'x',
   });
@@ -153,16 +164,20 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   const { rows: [exAdmin] } = await pool.query("INSERT INTO customers(email) VALUES('former@example.com') RETURNING id");
   const formerAdmin = jwt.sign({ id: exAdmin.id, isAdmin: true }, 'test');
 
+  // Each call comes from its own address, so the checkout limit per address doesn't stop this long test.
+  let calls = 0;
   async function call(method, url, token, body, headers = {}) {
+    calls += 1;
     const response = await fetch(`http://localhost:3987${url}`, {
       method,
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
+      headers: { 'Content-Type': 'application/json', 'X-Forwarded-For': `10.0.${calls >> 8}.${calls & 255}`, ...(token ? { Authorization: `Bearer ${token}` } : {}), ...headers },
       body: typeof body === 'string' ? body : body && JSON.stringify(body),
     });
     return { status: response.status, body: await response.json() };
   }
+  const PICK = { productType: 'mmi-theme', tier: 'gold', car: 'a6', color: 'Mythos Black', optics: 'Black optics', mmiVersion: 'HN+R_US_AU_P0609', factorySoftware: true };
   const line = (changes = {}) => ({
-    name: 'Theme', price: 199, quantity: 1, config: { productType: 'mmi-theme', car: 'a6', color: 'Mythos Black', optics: 'Black optics' },
+    name: 'Theme', price: 69.99, quantity: 1, config: { ...PICK },
     vin: VIN, vinRepeat: VIN, vinConfirmed: true, ...changes,
   });
   const checkout = (token, cartItems, extra = {}) => call('POST', '/api/checkout/create-intent', token, { cartItems, customer: { email: 'typed@example.com' }, ...extra });
@@ -191,18 +206,26 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   await t.test('sales stay closed until everything is filled in', async () => {
     assert.deepEqual((await call('GET', '/api/theme-orders/offer')).body, { open: false });
     assert.equal((await checkout(buyer, [line()])).status, 409);
-    const incomplete = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, priceCents: 19900 });
+    const incomplete = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true });
     assert.equal(incomplete.status, 409);
-    assert.match(incomplete.body.error, /Refund rule/);
-    const open = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, priceCents: 19900, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    assert.match(incomplete.body.error, /Refund rule.*Restore card file/);
+    const restore = action => call('POST', `/api/theme-orders/admin/restore-file${action}`, admin);
+    assert.equal((await restore('/check')).status, 409);
+    assert.equal((await call('POST', '/api/theme-orders/admin/restore-file', buyer)).status, 403);
+    const uploaded = async content => { files.set((await restore('')).body.url.replace('https://storage.test/upload/', ''), content); return restore('/check'); };
+    assert.equal((await uploaded(orderZip('WS-1-1'))).status, 400);
+    assert.equal((await uploaded(restoreZip())).body.restoreFile, true);
+    assert.equal((await uploaded(restoreZip())).status, 200);
+    assert.equal([...files.keys()].filter(name => name.startsWith('restore/')).length, 1);
+    const open = await call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen: true, refundText: 'r', softwareText: 's' });
     assert.equal(open.status, 200);
-    assert.equal((await call('GET', '/api/theme-orders/offer')).body.priceCents, 19900);
+    assert.equal((await call('GET', '/api/theme-orders/offer')).body.open, true);
   });
 
   await t.test('the server refuses bad VINs, guests, old prices and unknown cars', async () => {
     assert.equal((await checkout(null, [line()])).status, 401);
     for (const bad of [{ vin: 'WAU123', vinRepeat: 'WAU123' }, { vinRepeat: OTHER_VIN }, { vinConfirmed: false }, { vin: undefined }, { quantity: 2 },
-      { config: { productType: 'mmi-theme', car: 'q7', color: 'Mythos Black', optics: 'Black optics' } }]) {
+      { config: { ...PICK, car: 'q7' } }, { config: { ...PICK, tier: 'free' } }, { config: { ...PICK, mmiVersion: 'MHI2_ER_AU_P1' } }, { config: { ...PICK, factorySoftware: false } }]) {
       assert.equal((await checkout(buyer, [line(bad)])).status, 400);
     }
     assert.equal((await checkout(buyer, [line({ price: 1 })])).status, 409);
@@ -260,7 +283,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const capture = value => { paypalOrder.purchase_units[0].payments = { captures: [{ id: 'cap', status: 'COMPLETED', amount: { currency_code: 'USD', value } }] }; };
     capture('1.00');
     assert.equal((await send()).status, 500);
-    capture('199.00');
+    capture('69.99');
     paypalSignature = 'FAILURE';
     assert.equal((await send()).status, 400);
     assert.equal(await status2(), 'pending');
@@ -272,7 +295,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   });
 
   await t.test('two cars get two order numbers and two VINs', async () => {
-    const lines = await buy(line(), line({ vin: OTHER_VIN, vinRepeat: OTHER_VIN, config: { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics' } }));
+    const lines = await buy(line(), line({ vin: OTHER_VIN, vinRepeat: OTHER_VIN, config: { ...PICK, car: 's8-plus', color: 'Daytona Gray' } }));
     assert.deepEqual(lines.map(item => item.vinLast4), ['0001', '0002']);
     assert.match(lines[0].orderNumber, /^WS-\d+-1$/);
     assert.equal(lines[1].orderNumber, lines[0].orderNumber.replace(/1$/, '2'));
@@ -297,6 +320,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const [item] = await buy();
     const download = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/download`, token);
     assert.equal((await download()).status, 403);
+    const restore = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/restore-download`, token);
+    assert.equal((await restore()).status, 403);
+    assert.equal(item.restoreFile, false);
     assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
     assert.match((await deliver(item, orderZip('WS-1-1'))).body.error, /made for order WS-1-1/);
     assert.equal((await act(item.id, 'confirm', { vinLast4: '0001' })).status, 409);
@@ -309,6 +335,10 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
 
     assert.equal((await download(null)).status, 401);
     assert.equal((await download(stranger)).status, 404);
+    assert.equal((await restore(stranger)).status, 404);
+    assert.equal((await restore()).status, 200);
+    assert.equal(lastLink.filename, 'WhosSteering-Restore-Card.zip');
+    assert.ok(files.has(lastLink.name));
     assert.equal((await download()).status, 200);
     const first = lastLink;
     assert.equal(first.seconds, 600);
@@ -328,7 +358,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await act(item.id, 'stop-downloads', { stopped: false });
     await pool.query("UPDATE orders SET status='refunded' WHERE id=$1", [item.orderId]);
     assert.equal((await download()).status, 403);
-    assert.equal((await mine()).find(row => row.id === item.id).state, 'refunded');
+    assert.equal((await restore()).status, 200);
+    const refunded = (await mine()).find(row => row.id === item.id);
+    assert.deepEqual([refunded.state, refunded.restoreFile], ['refunded', true]);
     assert.equal((await act(item.id, 'upload')).status, 409);
   });
 
@@ -360,10 +392,10 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   });
 
   await t.test('platinum members update a finished card with new photos for 19.99', async () => {
-    const { update } = require('../../frontend/src/lib/mmiThemeOptions.json');
     const [card] = await buy();
     const find = async id => (await mine()).find(row => row.id === id);
     const send = (action, body, token = buyer) => call('POST', `/api/theme-orders/${card.id}/update${action}`, token, body);
+    const { photos: SLOTS } = require('../../frontend/src/lib/mmiThemeOptions.json');
     const cart = (changes = {}) => ({ name: 'x', price: 19.99, quantity: 1, config: { productType: 'mmi-theme-update', themeOrderId: card.id }, ...changes });
     const photo = async (slot, content = Buffer.from('ffd8ffe000', 'hex')) => {
       const { status, body } = await send('/photo', { slot });
@@ -378,20 +410,19 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await deliver(card);
     assert.deepEqual((await find(card.id)).update.photos, []);
     await act(card.id, 'platinum', { platinum: false });
-    assert.equal((await find(card.id)).update, null);
-    assert.equal((await send('/photo', { slot: 'side' })).status, 403);
+    assert.equal((await find(card.id)).update.productType, 'mmi-theme-upgrade');
     await act(card.id, 'platinum', { platinum: true });
 
     assert.equal((await send('/photo', { slot: 'side' }, stranger)).status, 404);
     assert.equal((await send('/photo', { slot: '__proto__' })).status, 400);
     assert.equal((await photo('side', Buffer.from('<html>'))).check.status, 400);
     const first = await photo('side');
-    for (const { id } of update.photos.slice(1)) assert.equal((await photo(id)).check.status, 200);
+    for (const { id } of SLOTS.slice(1)) assert.equal((await photo(id)).check.status, 200);
     const second = await photo('side');
     assert.equal(files.has(first.name), false);
     assert.equal((await send('', { note: 'New wheels' })).status, 200);
 
-    const sales = salesOpen => call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen, priceCents: 19900, refundText: 'r', softwareText: 's', restoreText: 'b' });
+    const sales = salesOpen => call('PUT', '/api/theme-orders/admin/settings', admin, { salesOpen, refundText: 'r', softwareText: 's' });
     await sales(false);
     assert.equal((await checkout(null, [cart()])).status, 401);
     assert.equal((await checkout(stranger, [cart()])).status, 404);
@@ -407,7 +438,8 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await checkout(buyer, [cart()])).status, 403);
 
     const row = (await call('GET', '/api/theme-orders/admin/orders', admin)).body.find(item => item.id === order.id);
-    assert.deepEqual(row.update, { orderNumber: card.orderNumber, note: 'New wheels' });
+    assert.equal(row.updates, card.orderNumber);
+    assert.equal(row.note, 'New wheels');
     assert.equal(row.vin, VIN);
     const photos = `/api/theme-orders/admin/${order.id}/photos`;
     assert.equal((await call('GET', photos, buyer)).status, 403);
@@ -418,6 +450,73 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await call('POST', `/api/theme-orders/${order.id}/download`, buyer)).status, 200);
     assert.deepEqual((await find(order.id)).update.photos, []);
     await sales(true);
+  });
+
+  await t.test('Platinum sends photos after payment, Gold can upgrade, promo codes do not apply', async () => {
+    const { photos: SLOTS } = require('../../frontend/src/lib/mmiThemeOptions.json');
+    const find = async id => (await mine()).find(row => row.id === id);
+    const sendPhotos = async id => {
+      for (const { id: slot } of SLOTS) {
+        const { body } = await call('POST', `/api/theme-orders/${id}/update/photo`, buyer, { slot });
+        files.set(body.url.split('/upload/')[1], Buffer.from('ffd8ffe000', 'hex'));
+        await call('POST', `/api/theme-orders/${id}/update/photo/check`, buyer, { slot });
+      }
+      return call('POST', `/api/theme-orders/${id}/update`, buyer, { note: 'Black grille' });
+    };
+    const wheel = { name: 'Kit', price: 1, quantity: 1, config: { productType: 'ambient-lighting', lightingVariant: '6-in-1' } };
+    await pool.query("UPDATE theme_downloads SET created_at=now()-interval '2 hours'");
+    await checkout(null, [wheel], { promoCode: 'safe' });
+    const plain = [...intents.values()].at(-1).amount;
+    await checkout(buyer, [wheel, line()], { promoCode: 'safe' });
+    assert.equal([...intents.values()].at(-1).amount, plain + 6999);
+
+    emails.length = 0;
+    const [platinum] = await buy(line({ price: 109.99, config: { ...PICK, tier: 'platinum' } }));
+    await flushEmails();
+    assert.equal(emails.filter(mail => /Send us the photos/.test(mail.subject)).length, 1);
+    assert.equal(platinum.needsPhotos, true);
+    assert.equal((await call('POST', `/api/theme-orders/${platinum.id}/update`, buyer, { note: '' })).status, 400);
+    assert.equal((await sendPhotos(platinum.id)).status, 200);
+    assert.equal((await find(platinum.id)).needsPhotos, false);
+    assert.equal((await act(platinum.id, 'photos-again', {})).status, 400);
+    assert.equal((await act(platinum.id, 'photos-again', { reason: 'The <b>wheel</b> is blurry' })).status, 200);
+    await flushEmails();
+    assert.match(emails.at(-1).subject, /better photo/);
+    assert.deepEqual((await find(platinum.id)).update.photos.length, 6);
+    assert.equal((await sendPhotos(platinum.id)).status, 200);
+    assert.equal((await deliver(platinum)).status, 200);
+    assert.equal((await find(platinum.id)).update.productType, 'mmi-theme-update');
+
+    const [gold] = await buy();
+    await act(gold.id, 'platinum', { platinum: false });
+    await deliver(gold);
+    assert.equal((await sendPhotos(gold.id)).status, 200);
+    const cart = (productType, price) => ({ name: 'x', price, quantity: 1, config: { productType, themeOrderId: gold.id } });
+    assert.equal((await checkout(buyer, [cart('mmi-theme-update', 19.99)])).status, 409);
+    const [upgraded] = await buy(cart('mmi-theme-upgrade', 59.99));
+    assert.equal([...intents.values()].at(-1).amount, 5999);
+    assert.equal(upgraded.tier, 'platinum');
+    assert.equal(upgraded.needsPhotos, false);
+  });
+
+  await t.test('the prebuilt SD card ships in the contiguous US and the order waits for shipping', async () => {
+    const card = line({ price: 104.98, config: { ...PICK, sdCard: true } });
+    const address = { name: 'Test', address1: '1 Main St', city: 'New York', state: 'NY', zip: '10001', country: 'US' };
+    for (const shippingAddress of [undefined, { ...address, zip: '' }, { ...address, state: 'hi' }, { ...address, country: 'CA' }]) {
+      assert.equal((await checkout(buyer, [card], { shippingAddress })).status, 400);
+    }
+    const { body } = await checkout(buyer, [card], { shippingAddress: address });
+    await webhook(`pi_${intents.size}`);
+    const item = (await mine()).find(row => row.orderId === body.orderId);
+    assert.equal(item.sdCard, true);
+    assert.equal((await deliver(item)).status, 200);
+    const restore = config => line({ price: 94.98, config: { ...PICK, restoreCard: true, ...config } });
+    assert.equal((await checkout(buyer, [restore()])).status, 400);
+    assert.equal((await checkout(buyer, [restore()], { shippingAddress: address })).status, 200);
+    assert.equal([...intents.values()].at(-1).amount, 9498);
+    assert.equal((await checkout(buyer, [restore({ restoreCard: 'yes' })], { shippingAddress: address })).status, 409);
+    const { rows: [order] } = await pool.query('SELECT status,shipping_city FROM orders WHERE id=$1', [body.orderId]);
+    assert.deepEqual(order, { status: 'in_build', shipping_city: 'New York' });
   });
 
   await t.test('cancelling before work starts still works', async () => {

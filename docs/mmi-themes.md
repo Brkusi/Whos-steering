@@ -12,15 +12,35 @@ VIN-locked theme downloads, sold at `/products/audi-mmi-3g-themes`.
 
 Files are kept in the private Supabase bucket `theme-downloads`, which the server creates. The free Supabase plan allows 50 MB per file and 1 GB in total.
 
-## Card updates for platinum members
+## Packages
 
-For customers who changed their car. In Admin, Theme downloads, "Make platinum member" on any of their theme orders turns it on. Their account then shows "Update my most recent card" on each card that is ready. They send the six reference photos again, pay, and the update arrives in Admin as its own order with its own number. The car and VIN come from the card that is updated. After that, the steps are the same as above.
+| | Price | |
+|---|---|---|
+| Gold | $69.99 | 18 themes with our standard car pictures |
+| Platinum | $109.99 | The same, made from six photos of the customer's own car |
+| Platinum upgrade | $59.99 | For a finished Gold order |
+| Card update | $19.99 | For a finished Platinum order, after changes to the car |
+| Prebuilt SD card | +$34.99 | Shipped within the contiguous U.S. |
+| Restore card | +$24.99 | Shipped within the contiguous U.S., for any package |
 
-The price and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The photos are kept in the same private bucket under `photos/`. Updates can be ordered while theme sales are closed.
+Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The server uses the same file. Promo codes do not apply.
+
+- Platinum buyers send the photos in their account after paying. For an upgrade or an update they send them before paying.
+- Admin shows the photos as links that work for 10 minutes. "Ask the customer" emails them when a photo has to be replaced.
+- An upgrade or an update is its own order with its own number. The car and VIN come from the order it belongs to.
+- "Make platinum member" on a Gold order lets that customer buy card updates without the upgrade.
+- Orders with a card to ship stay open after the release. Set them to shipped under Orders.
+- The photos are kept in the same private bucket under `photos/`.
+
+## Restore card file
+
+One zip for every customer, not locked to a VIN. Upload it once under Admin, Theme downloads, Sales settings. The server checks that it is the restore card and not a theme package. Customers see "Download restore card" beside each order whose theme was released, also after a refund. The theme and the restore card each need an SD card of their own.
+
+"Put on SD card" in the account (`frontend/src/lib/sdCard.js`) writes the files straight to a card and reads each one back. It needs Chrome or Edge on a computer. It never touches a card with other files on it, and asks before it erases one of our own cards. A web page cannot format a card.
 
 ## Before sales can open
 
-Admin, Theme downloads lists what is missing: price, refund rule, MMI software, the way back to the original look, storage, email and payment webhooks. Sales stay closed until all of it is there, and they can be closed again at any time.
+Admin, Theme downloads lists what is missing: refund rule, MMI software, the restore card file, storage, email and payment webhooks. Sales stay closed until all of it is there, and they can be closed again at any time.
 
 ## Rules
 
@@ -32,7 +52,7 @@ Admin, Theme downloads lists what is missing: price, refund rule, MMI software, 
 
 `frontend/src/lib/mmiThemeSettings.js`:
 
-- `originalScreensReady`: add `public/mmi-themes/before/home-before.png` and `drive-select-before.png` (800x480, from our own car), then set it to `true`. The before and after slider then goes live. Until then it shows only on localhost and Netlify preview links.
+- `originalScreensReady`: shows the before and after slider. The original screens are photos from our own car in `public/mmi-themes/before/`.
 - `CONFIRMED_IN_CAR`: features that stay hidden until they are checked in the car.
 
 Cars, years, colors and trims: `frontend/src/lib/mmiThemeOptions.json`, used by the page and by the server.

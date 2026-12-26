@@ -3,6 +3,7 @@ import { useDialog } from './Experience';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { isThemeItem } from '../lib/mmiThemes';
+import { shipsCard } from '../lib/mmiThemePrice';
 
 export default function CartDrawer({ open, onClose }) {
   const { items, removeItem, updateQuantity, total, count } = useCart();
@@ -60,7 +61,7 @@ export default function CartDrawer({ open, onClose }) {
               <span style={{ fontFamily: 'Arial, sans-serif', fontSize: 14, letterSpacing: .6, color: 'var(--t)', textTransform: 'uppercase' }}>Total</span>
               <span style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontSize: 28, color: 'var(--y)' }}>${total.toFixed(2)}</span>
             </div>
-            <p style={{color:'#4ade80',fontWeight:700,fontSize:14,marginBottom:12}}>{items.every(isThemeItem) ? 'DOWNLOAD, NOTHING TO SHIP' : 'FREE SHIPPING ON ALL PRODUCTS'}</p>
+            <p style={{color:'#4ade80',fontWeight:700,fontSize:14,marginBottom:12}}>{items.every(item => isThemeItem(item) && !shipsCard(item.config)) ? 'DOWNLOAD, NOTHING TO SHIP' : 'FREE SHIPPING ON ALL PRODUCTS'}</p>
             <button className="btn" style={{ width: '100%', clipPath: 'none' }}
               onClick={() => { onClose(); nav('/checkout'); }}>
               PROCEED TO CHECKOUT

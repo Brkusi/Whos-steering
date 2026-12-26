@@ -6,7 +6,7 @@ const { authRequired, adminRequired } = require('../middleware/auth');
 const { mailReady } = require('../lib/mail');
 const { sanitizeText } = require('../lib/security');
 const storage = require('../lib/theme-storage');
-const { checkPackage } = require('../lib/theme-package');
+const { checkPackage, checkRestoreCard } = require('../lib/theme-package');
 const themes = require('../lib/theme-orders');
 const updates = require('../lib/theme-updates');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
@@ -15,6 +15,8 @@ const { vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
 const { reject, transaction } = themes;
 const LINK_SECONDS = 10 * 60;
 const DOWNLOADS_PER_HOUR = 5;
+// Anyone who could have installed a theme may take it off again, refunded or not.
+const HAD_FILES = "t.state='ready' OR EXISTS(SELECT 1 FROM theme_downloads d WHERE d.theme_order_id=t.id)";
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // Log the message only: database errors can carry the row, and so the VIN.
@@ -49,7 +51,7 @@ router.param('id', (req, res, next, id) => (uuid.test(id) ? next() : res.status(
 router.get('/offer', handle(async () => {
   const settings = await themes.getSettings();
   return settings.sales_open
-    ? { open: true, priceCents: settings.price_cents, refundText: settings.refund_text, softwareText: settings.software_text, restoreText: settings.restore_text }
+    ? { open: true, refundText: settings.refund_text, softwareText: settings.software_text }
     : { open: false };
 }));
 
@@ -59,24 +61,35 @@ router.get('/my', handle(async req => {
   const { rows } = await pool.query(
     `SELECT t.*,o.status AS order_status,
        EXISTS(SELECT 1 FROM theme_vin_changes v WHERE v.theme_order_id=t.id AND v.status='requested') AS correction_requested,
-       (${updates.CAN_UPDATE}) AS can_update,d.note AS draft_note,d.photos AS draft_photos
+       (${HAD_FILES}) AS had_files,
+       (${updates.CAN_UPDATE}) AS can_update,(${updates.NEEDS_PHOTOS}) AS needs_photos,c.platinum AS member,d.note AS draft_note,d.photos AS draft_photos
      FROM theme_orders t JOIN orders o ON o.id=t.order_id JOIN customers c ON c.id=o.customer_id
      LEFT JOIN theme_update_drafts d ON d.theme_order_id=t.id
      WHERE o.customer_id=$1 AND o.status NOT IN ('pending','payment_processing') ORDER BY t.created_at DESC,t.order_number`, [req.user.id]
   );
-  const { refund_text: refundText } = await themes.getSettings();
+  const { refund_text: refundText, restore_file: restoreFile } = await themes.getSettings();
   return rows.map(row => ({
     id: row.id,
     orderId: row.order_id,
     orderNumber: row.order_number,
     car: row.car,
+    color: row.color,
+    optics: row.optics,
     detail: themes.themeDetail(row),
     vinLast4: row.vin.slice(-4),
     state: themes.publicState(row),
     correctionRequested: row.correction_requested,
     canCorrectVin: themes.canCorrectVin(row),
-    isUpdate: Boolean(row.update_photos),
-    update: row.can_update ? {
+    tier: row.tier,
+    isUpdate: Boolean(row.updates_id),
+    sdCard: row.sd_card,
+    restoreCard: row.restore_card,
+    restoreFile: Boolean(restoreFile && row.had_files),
+    orderStatus: row.order_status,
+    needsPhotos: row.needs_photos,
+    photoRequest: row.photo_request,
+    update: row.can_update || row.needs_photos ? {
+      productType: row.needs_photos ? null : updates.updateProduct(row).productType,
       note: row.draft_note || '',
       photos: Object.entries(row.draft_photos || {}).filter(([, photo]) => photo.checked).map(([slot]) => slot),
       refundText,
@@ -89,7 +102,7 @@ router.post('/:id/vin-correction', rateLimit({ windowMs: 60 * 60 * 1000, max: 10
   await transaction(async client => {
     const row = await themes.lockLine(client, req.params.id);
     if (row.customer_id !== req.user.id) throw reject(404, 'Order not found.');
-    if (!themes.canCorrectVin(row)) throw reject(409, 'We already started on your files. Please contact us with your order number.');
+    if (!themes.canCorrectVin(row)) throw reject(409, 'We already started on your files. Please contact service@whossteering.com with your order number.');
     if (vin === row.vin) throw reject(400, 'This is the VIN we already have.');
     await client.query("UPDATE theme_vin_changes SET status='replaced',decided_at=now() WHERE theme_order_id=$1 AND status='requested'", [row.id]);
     await client.query('INSERT INTO theme_vin_changes(theme_order_id,old_vin,new_vin) VALUES($1,$2,$3)', [row.id, row.vin, vin]);
@@ -110,6 +123,16 @@ router.post('/:id/download', handle(async req => transaction(async client => {
   return { url };
 })));
 
+router.post('/:id/restore-download', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), handle(async req => {
+  const { rows: [row] } = await pool.query(
+    `SELECT (${HAD_FILES}) AS had_files FROM theme_orders t JOIN orders o ON o.id=t.order_id WHERE t.id=$1 AND o.customer_id=$2`, [req.params.id, req.user.id]
+  );
+  if (!row) throw reject(404, 'Order not found.');
+  const { restore_file: path } = await themes.getSettings();
+  if (!row.had_files || !path) throw reject(403, 'This download is not available.');
+  return { url: await storage.downloadUrl(path, LINK_SECONDS, 'WhosSteering-Restore-Card.zip') };
+}));
+
 const photoLimit = rateLimit({ windowMs: 60 * 60 * 1000, max: 60 });
 
 router.post('/:id/update/photo', photoLimit, handle(async req => {
@@ -124,7 +147,7 @@ router.post('/:id/update/photo/check', photoLimit, handle(async req => {
 }));
 
 router.post('/:id/update', handle(async req => {
-  await transaction(client => updates.saveNote(client, req.params.id, req.user.id, req.body?.note));
+  await transaction(client => updates.submit(client, req.params.id, req.user.id, req.body?.note));
   return { ok: true };
 }));
 
@@ -137,10 +160,9 @@ async function readiness(settings) {
   });
   const paypalOn = process.env.PAYPAL_ENABLED === 'true';
   return [
-    ['Price', settings.price_cents > 0],
     ['Refund rule', Boolean(settings.refund_text)],
     ['MMI software it needs', Boolean(settings.software_text)],
-    ['How to go back to the original look', Boolean(settings.restore_text)],
+    ['Restore card file', Boolean(settings.restore_file)],
     ['Private file storage (Supabase)', storageReady],
     ['Email (Resend)', mailReady()],
     ['Stripe payments and webhook', Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET)],
@@ -152,10 +174,9 @@ async function settingsView() {
   const settings = await themes.getSettings();
   return {
     salesOpen: settings.sales_open,
-    priceCents: settings.price_cents,
     refundText: settings.refund_text,
     softwareText: settings.software_text,
-    restoreText: settings.restore_text,
+    restoreFile: Boolean(settings.restore_file),
     readiness: await readiness(settings),
     testPayments: /^(sk|rk)_test_/.test(process.env.STRIPE_SECRET_KEY || ''),
   };
@@ -164,24 +185,39 @@ async function settingsView() {
 router.get('/admin/settings', handle(settingsView));
 
 router.put('/admin/settings', handle(async req => {
-  const { salesOpen, priceCents } = req.body || {};
-  if (typeof salesOpen !== 'boolean' || (priceCents !== null && !(Number.isSafeInteger(priceCents) && priceCents >= 50 && priceCents <= 1000000))) {
-    throw reject(400, 'Enter a price between $0.50 and $10,000.');
-  }
+  const { salesOpen } = req.body || {};
+  if (typeof salesOpen !== 'boolean') throw reject(400, 'Choose whether sales are open.');
   const next = {
-    price_cents: priceCents,
     refund_text: sanitizeText(req.body.refundText, 1500),
     software_text: sanitizeText(req.body.softwareText, 1500),
-    restore_text: sanitizeText(req.body.restoreText, 1500),
   };
   if (salesOpen) {
-    const missing = (await readiness(next)).filter(item => !item.ready).map(item => item.label);
+    const missing = (await readiness({ ...await themes.getSettings(), ...next })).filter(item => !item.ready).map(item => item.label);
     if (missing.length) throw reject(409, `Sales stay closed. Still missing: ${missing.join(', ')}.`);
   }
   await pool.query(
-    'UPDATE theme_settings SET sales_open=$1,price_cents=$2,refund_text=$3,software_text=$4,restore_text=$5 WHERE singleton',
-    [salesOpen, next.price_cents, next.refund_text, next.software_text, next.restore_text]
+    'UPDATE theme_settings SET sales_open=$1,refund_text=$2,software_text=$3 WHERE singleton',
+    [salesOpen, next.refund_text, next.software_text]
   );
+  return settingsView();
+}));
+
+router.post('/admin/restore-file', handle(async () => {
+  const path = `restore/${crypto.randomUUID()}.zip`;
+  const url = await storage.uploadUrl(path);
+  const { restore_upload: previous } = await themes.getSettings();
+  await pool.query('UPDATE theme_settings SET restore_upload=$1 WHERE singleton', [path]);
+  if (previous) await removeFiles([previous]);
+  return { url };
+}));
+
+router.post('/admin/restore-file/check', handle(async () => {
+  const { restore_upload: path, restore_file: previous } = await themes.getSettings();
+  if (!path) throw reject(409, 'Upload the restore card zip first.');
+  await checkRestoreCard(await storage.openFile(path));
+  const { rowCount } = await pool.query('UPDATE theme_settings SET restore_file=$1,restore_upload=NULL WHERE singleton AND restore_upload=$1', [path]);
+  if (!rowCount) throw reject(409, 'The file changed during the upload. Please upload it again.');
+  if (previous) await removeFiles([previous]);
   return settingsView();
 }));
 
@@ -208,7 +244,14 @@ router.get('/admin/orders', handle(async req => {
       detail: themes.themeDetail(row),
       carZip: `${car.label} (${car.chassis}, ${car.years.replace('–', '-')}) - ${row.color} - ${row.optics}.zip`,
       platinum: row.platinum,
-      update: row.update_photos ? { orderNumber: row.updates_number, note: row.update_note } : null,
+      tier: row.tier,
+      sdCard: row.sd_card,
+      restoreCard: row.restore_card,
+      mmiVersion: row.mmi_version,
+      updates: row.updates_number,
+      hasPhotos: Boolean(row.update_photos),
+      photoRequest: row.photo_request,
+      note: row.update_note,
       vin: row.vin,
       vinWarning: vinNeedsSecondLook(row.vin),
       email: row.email,
@@ -236,6 +279,12 @@ router.get('/admin/:id/photos', handle(async req => {
   const { rows: [row] } = await pool.query('SELECT order_number,update_photos FROM theme_orders WHERE id=$1', [req.params.id]);
   if (!row?.update_photos) throw reject(404, 'This order has no photos.');
   return updates.photoLinks(row);
+}));
+
+router.post('/admin/:id/photos-again', adminAction(async (client, row, req) => {
+  themes.requirePaid(row);
+  await updates.requestPhotos(client, row, req.body?.reason);
+  await themes.queueEmail(client, row.id, 'photos');
 }));
 
 router.post('/admin/:id/platinum', adminAction(async (client, row, req) => {
@@ -312,7 +361,9 @@ router.post('/admin/:id/confirm', adminAction(async (client, row, req) => {
     `SELECT 1 FROM order_items i LEFT JOIN theme_orders t ON t.order_item_id=i.id
      WHERE i.order_id=$1 AND t.state IS DISTINCT FROM 'ready' LIMIT 1`, [row.order_id]
   );
-  if (!unfinished) await themes.setOrderStatus(client, row.order_id, ['paid', 'in_build'], 'delivered', 'Theme files are ready to download', req.user.id);
+  // A card is still to be shipped, so that order goes on under Orders.
+  const { rowCount: cards } = await client.query('SELECT 1 FROM theme_orders WHERE order_id=$1 AND (sd_card OR restore_card) LIMIT 1', [row.order_id]);
+  if (!unfinished && !cards) await themes.setOrderStatus(client, row.order_id, ['paid', 'in_build'], 'delivered', 'Theme files are ready to download', req.user.id);
   return row.file_path ? [row.file_path] : [];
 }));
 

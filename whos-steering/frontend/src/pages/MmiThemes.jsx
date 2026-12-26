@@ -1,43 +1,37 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context';
-import { useDialog } from '../components/Experience';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
 import ThemeSlider from '../components/ThemeSlider';
+import { checkedVin } from '../components/ThemeVinFields';
+import { useHashScroll } from '../lib/useHashScroll';
 import { CONFIRMED_IN_CAR, isTestSite, originalScreensReady } from '../lib/mmiThemeSettings';
+import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
+import { themeProduct } from '../lib/mmiThemePrice';
 import {
-  EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, SCREENS, SLIDER_THEMES, THEMES, THEMES_PATH, THEMES_WAITLIST,
-  THEME_OPTIONS, orderedCarName, themeAlt, themeCar, themeImage, themeLoop, themeMoney,
+  EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, SCREENS, SLIDER_THEMES, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEMES_WAITLIST,
+  THEME_OPTIONS, carImage, orderedCarName, themeAlt, themeCar, themeImage, themeLoop, themeMoney,
 } from '../lib/mmiThemes';
 import './MmiThemes.css';
 
-const SAMPLE_NOTE = 'Screens shown are renderings of the software with sample data. Available functions depend on the car’s equipment.';
+const { tiers, upgrade, sdCard, restoreCard, photos } = THEME_OPTIONS;
+const APEX = THEMES.find(theme => theme.id === '05-apex');
+const SECTIONS = [['overview', 'Overview'], ['themes', 'Themes'], ['pricing', 'Pricing'], ['fit', 'Compatibility'], ['delivery', 'SD card'], ['install', 'Installation'], ['support', 'Support'], ['purchase', 'Buy now']];
 
-const EVERY_THEME = [
-  ['Its own three pages', 'Each theme has its own Home, Car page and Audi drive select page.'],
-  ['Edge to edge', 'Pages fill the whole screen, without the black borders of the older pages.'],
-  ['Time, day and date', 'Always at the top, with the names of the four corner keys in a new, easier font.'],
-  ['Now playing on Home', 'Song title and artist or the radio station, with small moving bars.'],
-  ['Drive mode on Home', 'See the current Audi drive select mode without opening the menu.'],
-  ['Trip miles', 'Counted by GPS, starting at zero. They do not match the instrument cluster exactly, and you can reset them in the Audi settings list.'],
-  ['Connection icons', 'Bluetooth and Wi-Fi icons appear on Home only while something is connected.'],
-  ['Oil level status', 'Shown on Home, next to the trip miles.'],
-  CONFIRMED_IN_CAR.homeSwitches && ['You choose what Home shows', 'Switches for trip, oil level, now playing and drive mode in the Audi settings list.'],
-].filter(Boolean);
-
-const SHARED_PAGES = [
-  'Setup MMI, with a picture carousel to pick a theme',
-  'Radio: stations, band, functions and settings',
-  'Media: player, source and settings',
-  'Telephone, call lists and phone settings',
-  'Tone: bass, treble, balance and fader, BOSE sound',
-  'Set individual, driver assist, vehicle settings, lighting, central locking and seats',
-  'Servicing and checks: oil level, service intervals and tire pressure',
-  'Navigation menus: destination, route and settings. The map itself stays Audi’s',
-  'Parking aid settings, time and date, units and language',
-  CONFIRMED_IN_CAR.trafficPages && 'Info: traffic messages on a road, with distance and delay',
-].filter(Boolean);
+const FEATURES = [
+  ['All 18 themes with on-the-fly switching', true],
+  ['Custom Home screen with Car, Media, Radio, Navigation and Telephone shortcuts', true],
+  ['Home status display with time, media, trip and drive mode', true],
+  ['Drive Select vehicle view with equipment-dependent modes and ride height', true],
+  ['Factory MMI controller navigation', true],
+  ['Your model, paint and trim from our standard vehicle artwork', true],
+  ['All V1 updates, including live gauges and select OBD and DS1 support when available', true],
+  ['Artwork made from photos of your own car: paint, wheels and fitment', false],
+  ['Your engine bay, recreated from the hood-open photo', false],
+  ['Personalized startup screen featuring your car', false],
+  [`Changed your car? New artwork later for ${themeMoney(THEME_OPTIONS.update.priceCents)}`, false],
+];
 
 function useReducedMotion() {
   const [reduced, setReduced] = useState(true);
@@ -45,133 +39,48 @@ function useReducedMotion() {
   return reduced;
 }
 
-function HeroScreen({ reducedMotion }) {
+function Gallery() {
+  const reducedMotion = useReducedMotion();
   const [index, setIndex] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const [intro, setIntro] = useState(originalScreensReady);
-  const theme = FEATURED_THEMES[index];
-  const running = !paused && !reducedMotion && !intro;
-  useEffect(() => {
-    if (!running) return undefined;
-    const next = (index + 1) % FEATURED_THEMES.length;
-    const picture = new Image();
-    picture.src = themeImage(FEATURED_THEMES[next]);
-    let stopped = false;
-    const timer = setTimeout(() => {
-      const show = () => { if (!stopped && document.visibilityState === 'visible') setIndex(next); };
-      (picture.decode ? picture.decode() : Promise.resolve()).then(show, show);
-    }, 4500);
-    return () => { stopped = true; clearTimeout(timer); };
-  }, [index, running]);
-  if (intro && !reducedMotion) return <div className="theme-hero-screen"><ThemeSlider theme={FEATURED_THEMES[0]} onDone={() => setIntro(false)} /></div>;
-  return <div className="theme-hero-screen" style={{ '--accent': theme.accent }}>
-    <div className="theme-bezel"><img key={theme.id} src={themeImage(theme)} alt={themeAlt(theme, 'home', 'black-a6')} width="800" height="480" fetchpriority="high" /></div>
-    <div className="theme-hero-caption"><span>{theme.name}</span>{!reducedMotion && <button type="button" className="theme-text-button" aria-pressed={paused} onClick={() => setPaused(!paused)}>{paused ? 'Play' : 'Pause'}</button>}</div>
-  </div>;
-}
-
-function ThemeCard({ theme, car, reducedMotion, onOpen }) {
-  const [moving, setMoving] = useState(false);
-  const play = moving && car === 'black-a6' && !reducedMotion;
-  return <li><button type="button" className="theme-card" style={{ '--accent': theme.accent }} aria-haspopup="dialog"
-    onClick={onOpen} onPointerEnter={event => setMoving(event.pointerType === 'mouse')} onPointerLeave={() => setMoving(false)}>
-    <span className="theme-screen">
-      <img src={themeImage(theme, 'home', car)} alt={themeAlt(theme, 'home', car)} width="800" height="480" loading="lazy" />
-      {play && <img className="theme-loop" src={themeLoop(theme)} alt="" />}
-    </span>
-    <span className="theme-card-name">{theme.name}</span>
-  </button></li>;
-}
-
-function ThemeDialog({ theme, car, reducedMotion, compare, onClose, onMove }) {
-  const panel = useRef(null);
-  const [view, setView] = useState('home');
-  const [moving, setMoving] = useState(false);
-  useDialog(panel, true, onClose);
-  useEffect(() => setMoving(false), [theme, view]);
-  const canMove = car === 'black-a6' && view === 'home';
-  const onKeyDown = event => {
-    if (event.target.closest('[role="slider"]')) return;
-    if (event.key === 'ArrowLeft') onMove(-1);
-    if (event.key === 'ArrowRight') onMove(1);
-  };
-  const swipe = useRef(null);
-  return <div className="theme-dialog-backdrop" onClick={event => { if (event.target === event.currentTarget) onClose(); }}>
-    <div className="theme-dialog" ref={panel} role="dialog" aria-modal="true" aria-labelledby="theme-dialog-title" tabIndex={-1} style={{ '--accent': theme.accent }} onKeyDown={onKeyDown}>
-      <div className="theme-dialog-head">
-        <h2 id="theme-dialog-title">{theme.name}</h2>
-        <button type="button" className="theme-close" aria-label="Close" onClick={onClose}><svg width="20" height="20" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><path d="m4 4 12 12M16 4 4 16" /></svg></button>
+  const [screen, setScreen] = useState('home');
+  const [car, setCar] = useState('black-a6');
+  const [playing, setPlaying] = useState(false);
+  const theme = THEMES[index];
+  const show = next => { setIndex((next + THEMES.length) % THEMES.length); setPlaying(false); };
+  const canPlay = screen === 'home' && car === 'black-a6';
+  return <section id="themes">
+    <h2>Explore all <b>18 themes</b></h2>
+    <div className="mmi-choice" role="group" aria-label="Example car">{EXAMPLE_CARS.map(item => <button type="button" key={item.id} aria-pressed={car === item.id} onClick={() => { setCar(item.id); setPlaying(false); }}>{item.label}</button>)}</div>
+    <div className="mmi-gallery">
+      <div>
+        <img className="mmi-screen" src={playing ? themeLoop(theme) : themeImage(theme, screen, car)} alt={themeAlt(theme, screen, car)} width="800" height="480" />
+        <div className="mmi-choice" role="group" aria-label="Theme screen">
+          <button type="button" aria-pressed={screen === 'home'} onClick={() => setScreen('home')}>Home</button>
+          <button type="button" aria-pressed={screen === 'drive-select'} onClick={() => { setScreen('drive-select'); setPlaying(false); }}>Drive Select</button>
+          {canPlay && !reducedMotion && <button type="button" aria-pressed={playing} onClick={() => setPlaying(!playing)}>{playing ? 'Pause preview' : 'Play preview'}</button>}
+        </div>
+        <div className="mmi-pager"><button type="button" aria-label="Previous theme" onClick={() => show(index - 1)}>←</button><strong aria-live="polite">{theme.name} · {index + 1} / {THEMES.length}</strong><button type="button" aria-label="Next theme" onClick={() => show(index + 1)}>→</button></div>
+        <p className="mmi-theme-text">{theme.text}</p>
       </div>
-      <div className="theme-tabs" role="group" aria-label="Screen">
-        {Object.entries(SCREENS).map(([id, label]) => <button type="button" key={id} aria-pressed={view === id} onClick={() => setView(id)}>{label}</button>)}
-        {compare && <button type="button" aria-pressed={view === 'compare'} onClick={() => setView('compare')}>Compare with original</button>}
-      </div>
-      {view === 'compare'
-        ? <ThemeSlider theme={theme} car={car} />
-        : <div className="theme-screen" onTouchStart={event => { swipe.current = event.touches[0].clientX; }} onTouchEnd={event => {
-          const distance = event.changedTouches[0].clientX - swipe.current;
-          if (Math.abs(distance) > 50) onMove(distance > 0 ? -1 : 1);
-        }}>
-          <img key={theme.id + view + car} src={themeImage(theme, view, car)} alt={themeAlt(theme, view, car)} width="800" height="480" />
-          {canMove && moving && <img className="theme-loop" src={themeLoop(theme)} alt="" />}
-        </div>}
-      <p>{theme.text}</p>
-      <div className="theme-dialog-foot">
-        <button type="button" className="theme-text-button" onClick={() => onMove(-1)}>Previous theme</button>
-        {canMove && <button type="button" className="theme-text-button" aria-pressed={moving} onClick={() => setMoving(!moving)}>{moving ? 'Stop' : reducedMotion ? 'Play animation' : 'Turn the menu knob'}</button>}
-        <button type="button" className="theme-text-button" onClick={() => onMove(1)}>Next theme</button>
-      </div>
+      <div className="mmi-strip" role="group" aria-label="Choose a theme">{THEMES.map((item, at) => <button type="button" key={item.id} title={item.name} aria-pressed={at === index} onClick={() => show(at)}><img src={themeImage(item, screen, car)} alt={item.name} width="800" height="480" loading="lazy" /></button>)}</div>
     </div>
-  </div>;
+    <p>Screens shown are renderings of the software with sample data. Available functions depend on the car’s equipment.</p>
+    <details><summary>See where to switch themes in the car</summary><img className="mmi-wide" src="/mmi-themes/themes-list.webp" alt="Theme selection in Setup MMI" width="800" height="480" loading="lazy" /><p>While parked, go to Setup MMI, then Themes. You can switch themes without restarting.</p></details>
+  </section>;
 }
 
 function Compare({ car }) {
   const [index, setIndex] = useState(0);
   const [screen, setScreen] = useState('home');
   const theme = SLIDER_THEMES[index];
-  return <section className="theme-section" id="before-after">
-    <h2>From Audi’s screen to yours</h2>
+  return <section id="before-after">
+    <h2>From Audi’s screen <b>to yours</b></h2>
     {!originalScreensReady && <p className="theme-test-note">Test view. This section is not on the live site until the original Audi pictures are in.</p>}
     <div className="theme-tabs" role="group" aria-label="Screen to compare">{Object.entries(SCREENS).map(([id, label]) => <button type="button" key={id} aria-pressed={screen === id} onClick={() => setScreen(id)}>{label}</button>)}</div>
     <ThemeSlider theme={theme} screen={screen} car={car} onNext={() => setIndex(current => (current + 1) % SLIDER_THEMES.length)} />
     <div className="theme-names" role="group" aria-label="Theme to compare">{THEMES.map(item => <button type="button" key={item.id} aria-pressed={item === theme} onClick={() => setIndex(SLIDER_THEMES.indexOf(item))}>{item.name}</button>)}</div>
-    <p className="theme-note">{originalScreensReady && 'Original Audi screen: a screenshot from our own A6. '}WhosSteering? screen: a rendering of our software with sample data.</p>
+    <p className="theme-note">{originalScreensReady && 'Original Audi screen: a photo from our own A6. '}WhosSteering? screen: a rendering of our software with sample data.</p>
   </section>;
-}
-
-function OrderPanel({ offer }) {
-  const { addItem, setCartOpen } = useCart();
-  const [choice, setChoice] = useState({ car: '', color: '', optics: '' });
-  const [error, setError] = useState('');
-  const set = (key, value) => { setChoice({ ...choice, [key]: value }); setError(''); };
-  function add(event) {
-    event.preventDefault();
-    if (!choice.car || !choice.color || !choice.optics) { setError('Choose your model, color and trim first.'); return; }
-    addItem({
-      name: THEME_OPTIONS.name,
-      detail: `${orderedCarName(themeCar(choice.car))} · ${choice.color} · ${choice.optics}`,
-      price: offer.priceCents / 100,
-      config: { productType: THEME_OPTIONS.productType, ...choice },
-    });
-    setCartOpen(true);
-  }
-  if (!offer?.open) return <div className="theme-order-panel">
-    <h3>{offer ? 'Not on sale yet' : 'Checking availability…'}</h3>
-    {offer && <><p>Leave your email and we’ll tell you when you can order.</p>
-      <ProductWaitlist product={THEMES_WAITLIST} button="Tell me when I can order" consentText="Email me when the Audi 3G MMI themes are available." /></>}
-  </div>;
-  return <form className="theme-order-panel theme-form" onSubmit={add}>
-    <h3>All 18 themes, {themeMoney(offer.priceCents)}</h3>
-    <div><label className="fl" htmlFor="theme-car">Model and years</label><select className="fi" id="theme-car" value={choice.car} onChange={event => set('car', event.target.value)}><option value="">Choose your car</option>{THEME_OPTIONS.cars.map(car => <option key={car.id} value={car.id}>{orderedCarName(car)}</option>)}</select></div>
-    <div className="theme-form-row">
-      <div><label className="fl" htmlFor="theme-color">Color</label><select className="fi" id="theme-color" value={choice.color} onChange={event => set('color', event.target.value)}><option value="">Choose the color</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></div>
-      <div><label className="fl" htmlFor="theme-optics">Trim</label><select className="fi" id="theme-optics" value={choice.optics} onChange={event => set('optics', event.target.value)}><option value="">Choose the trim</option>{THEME_OPTIONS.optics.map(optics => <option key={optics}>{optics}</option>)}</select></div>
-    </div>
-    <p>You enter your VIN at checkout. Your download is locked to that VIN and will not install in any other car.</p>
-    <dl className="theme-terms"><dt>MMI software it needs</dt><dd>{offer.softwareText}</dd><dt>Refunds</dt><dd>{offer.refundText}</dd></dl>
-    {error && <p className="theme-error" role="alert">{error}</p>}
-    <button className="btn">Add to cart</button>
-  </form>;
 }
 
 function CheckYourCar() {
@@ -210,8 +119,8 @@ function CheckYourCar() {
       setStatus('idle');
     }
   }
-  return <section className="theme-section theme-split" id="check-your-car">
-    <div><h2>Check your car</h2><p>Send us your model, year and MMI software version, and we’ll tell you if the themes fit. A photo of the MMI screen helps.</p><p>We developed and tested the themes in our own A6 (C7) 3.0T. The other models get the same themes with their own car pictures.</p></div>
+  return <details id="check-your-car"><summary>Not sure? Ask us to check your car</summary>
+    <p>Send us your model, year and MMI software version. A photo of the Version information screen helps.</p>
     {status === 'done' ? <p className="theme-waitlist-done" role="status">Thank you. We’ll reply to your email.</p> : <form className="theme-form" onSubmit={submit}>
       <div className="theme-form-row">
         <div><label className="fl" htmlFor="check-model">Model</label><select required {...field('model')}><option value="">Choose</option>{[...new Set(THEME_OPTIONS.cars.map(car => car.label))].map(label => <option key={label}>{label}</option>)}<option>Another Audi</option></select></div>
@@ -226,105 +135,207 @@ function CheckYourCar() {
       {error && <p className="theme-error" role="alert">{error}</p>}
       <button className="btn" disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Check my car'}</button>
     </form>}
+  </details>;
+}
+
+function Packages({ tier, setTier }) {
+  return <section id="pricing">
+    <h2>Compare <b>packages</b></h2>
+    <div className="mmi-plans" role="radiogroup" aria-label="Package">
+      {[['gold', 'Gold', 'Your model and color from our standard artwork'], ['platinum', 'Platinum', 'Artwork made from photos of your own car']].map(([id, label, text]) => <label className="mmi-package" key={id}>
+        <input type="radio" name="mmi-tier" checked={tier === id} onChange={() => setTier(id)} /><span><strong>{themeMoney(tiers[id].priceCents)}</strong><em>{label}</em><small>{text}</small></span>
+      </label>)}
+    </div>
+    <table className="mmi-compare" aria-label="Gold and Platinum features">
+      <thead><tr><th scope="col">Features and add-ons</th><th scope="col">Gold</th><th scope="col">Platinum</th></tr></thead>
+      <tbody>{FEATURES.map(([text, gold]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>✓ {text.includes('$') ? 'Available' : 'Included'}</td></tr>)}
+        <tr><th scope="row">Restore card file to download, brings back the original Audi look</th><td>✓ Included</td><td>✓ Included</td></tr>
+        <tr><th scope="row">Prebuilt SD card with standard shipping in the contiguous U.S. (optional)</th><td>+{themeMoney(sdCard.priceCents)}</td><td>+{themeMoney(sdCard.priceCents)}</td></tr>
+        <tr><th scope="row">Restore card with standard shipping in the contiguous U.S. (optional)</th><td>+{themeMoney(restoreCard.priceCents)}</td><td>+{themeMoney(restoreCard.priceCents)}</td></tr></tbody>
+    </table>
+    <div className="mmi-note"><strong>Platinum artwork takes 12–24 business hours</strong><p>The time starts when your six photos are in. Check your email in case we need a clearer photo or a better angle. See the <a href="#photos">photo guide</a>.</p></div>
+    <p>All V1 updates are free for Gold and Platinum. Live gauges and support for select OBD setups, including Dyno Spectrum DS1, are in development and have no date yet.</p>
+    <a className="mmi-primary" href="#purchase">Continue to purchase</a>
+    <div className="mmi-upgrade-card"><span className="mmi-tag">For Gold owners</span>
+      <h2>Have Gold and want the full <b>Platinum</b> package?</h2>
+      <p>Upgrade your Gold order for <strong>{themeMoney(upgrade.priceCents)}</strong>. You get artwork made from photos of your car, including its wheels, paint, fitment and engine bay, plus a personalized startup screen.</p>
+      <Link className="mmi-secondary" to="/account">Upgrade in your account</Link>
+    </div>
   </section>;
+}
+
+function Fit({ build, set, platinum }) {
+  const result = checkVin(build.vin, build.car);
+  const ready = build.car && build.color;
+  const name = ready && `Audi ${themeCar(build.car).label} · ${build.color} · ${build.optics}`;
+  return <section id="fit">
+    <h2>Check your <b>Audi</b></h2>
+    <p>The VIN shows the likely model and year. For the installed system, open <strong>Setup MMI, then Version information</strong>, and read the first line.</p>
+    <div className="mmi-build" id="select-build">
+      <h3>Select your <b>build</b></h3>
+      <div className="mmi-build-layout">
+        <div className="mmi-fields">
+          <label>Audi model<select id="mmi-car" value={build.car} onChange={event => set('car', event.target.value)}><option value="">Select model</option>{THEME_OPTIONS.cars.map(car => <option key={car.id} value={car.id}>{orderedCarName(car)}</option>)}</select></label>
+          <label>Paint<select id="mmi-color" value={build.color} onChange={event => set('color', event.target.value)}><option value="">Select paint</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></label>
+          <label>Exterior trim<select id="mmi-optics" value={build.optics} onChange={event => set('optics', event.target.value)}>{THEME_OPTIONS.optics.map(optics => <option key={optics}>{optics}</option>)}</select></label>
+          <p>{platinum ? 'With Platinum, we match the wheels and details to your photos.' : 'Gold shows the standard wheels in the picture.'}</p>
+        </div>
+        <figure className="mmi-car"><div>{ready ? <img src={carImage(build)} alt={`Front view of an ${name}`} width="1104" height="552" /> : <p>Choose your model and paint to see your Audi.</p>}</div>{ready && <figcaption aria-live="polite">{name}</figcaption>}</figure>
+      </div>
+    </div>
+    <div className="mmi-two">
+      <div><label>VIN<input id="mmi-vin" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="17-character VIN" value={build.vin} onChange={event => set('vin', event.target.value.toUpperCase())} /></label>
+        <p className={result && !result.ok ? 'mmi-hint wrong' : 'mmi-hint'} role="status">{result?.text || 'We lock your files to this VIN. You confirm it again at checkout.'}</p></div>
+      <div><label>MMI software version<select id="mmi-version" value={build.version} onChange={event => set('version', event.target.value)}><option value="">Choose the version shown on your MMI</option>{MMI_VERSIONS.map(group => <optgroup key={group.region} label={group.label}>{group.versions.map(version => <option key={version}>{version}</option>)}</optgroup>)}<option value="other">My version is not in this list</option></select></label>
+        {build.version === 'other' && <p className="mmi-hint wrong">Please <a href="#check-your-car">ask us to check your car</a> before you buy.</p>}
+        <label className="mmi-check"><input id="mmi-factory" type="checkbox" checked={build.factorySoftware} onChange={event => set('factorySoftware', event.target.checked)} /> <span>My MMI runs unmodified factory software.</span></label></div>
+    </div>
+    <details><summary>Model and year guide</summary><table><tbody>{THEME_OPTIONS.cars.map(car => <tr key={car.id}><td>{car.chassis}</td><td>{car.label}</td><td>{car.years}</td></tr>)}</tbody></table></details>
+    <details><summary>Head units, regions and exclusions</summary>
+      <p>It is made for the factory MMI 3G+ High. Look for HN+R_US_AU_ or HN+R_EU_AU_ in the first line.</p>
+      <p>C7 cars from before the facelift only. Not supported: C7.5 from 2016, MHI2 and MIB2 systems, and all B8 and B8.5 cars (A4, S4, allroad, A5, S5, RS5, Q5, SQ5). Modified software, such as K1511_R, K1512_R, MJan and changed cluster or speedometer maps, is not supported either.</p>
+      <p>We developed and tested the software in our own Audi A6 C7 3.0T with the eight-speed automatic. The other models get the same themes with their own car pictures.</p>
+    </details>
+    <CheckYourCar />
+  </section>;
+}
+
+function PhotoGuide() {
+  return <section id="photos"><div className="mmi-photo-panel">
+    <h2>Your <b>Platinum photos</b></h2>
+    <p>Six angles give us the details we need to recreate your car, wheels and engine bay. You send them from your account right after you order.</p>
+    <ol className="mmi-angles">{photos.map(photo => <li key={photo.id}><strong>{photo.label}</strong>{photo.help}</li>)}</ol>
+    <h3>Before you shoot</h3>
+    <ul><li>Park the car, keep the wheels straight and turn on the daytime running lights and taillights.</li><li>Shoot in open shade or soft daylight, without flash, glare or wet pavement.</li><li>Use a plain background and leave space around the whole car in photos 1 to 5.</li><li>Use the original photos, at least 3,000 pixels wide if you can. No filters and no portrait blur.</li></ul>
+  </div></section>;
+}
+
+function Purchase({ offer, build, tier, cards, setCards }) {
+  const { addItem, setCartOpen } = useCart();
+  const [error, setError] = useState('');
+  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: build.version, factorySoftware: build.factorySoftware };
+  const product = themeProduct(config);
+  const vin = checkVin(build.vin, build.car);
+  const steps = [
+    ['pricing', 'Choose Gold or Platinum', true],
+    ['select-build', 'Select your model and paint', Boolean(build.car && build.color)],
+    ['mmi-vin', 'Enter your VIN', Boolean(vin?.ok)],
+    ['mmi-version', 'Choose your MMI software version and confirm the factory software', Boolean(build.version && build.version !== 'other' && build.factorySoftware)],
+  ];
+  function add() {
+    const missing = steps.find(step => !step[2]);
+    if (missing) { setError(`Still to do: ${missing[1].charAt(0).toLowerCase()}${missing[1].slice(1)}.`); return; }
+    setError('');
+    checkedVin.value = build.vin;
+    addItem({ name: product.name, detail: `${orderedCarName(themeCar(build.car))} · ${build.color} · ${build.optics}`, price: product.priceCents / 100, quantity: 1, config });
+    setCartOpen(true);
+  }
+  return <>
+    <section id="delivery"><h2>Cards <b>shipped to you</b></h2>
+      <h3>Prebuilt SD card</h3>
+      <p>Choose a prebuilt SD card and we’ll ship it with your package loaded. It arrives ready to insert, with no copying or formatting. The download is in your account as well.</p>
+      <label className="mmi-check"><input id="mmi-sd" type="checkbox" checked={cards.sdCard} onChange={event => setCards({ ...cards, sdCard: event.target.checked })} /> <span>Add a prebuilt SD card for {themeMoney(sdCard.priceCents)}, including standard shipping within the contiguous U.S.</span></label>
+      <h3>Restore card</h3>
+      <p>A separate card that brings back the original Audi look. The file is included with every package, so you can make this card yourself. Or we ship it to you, ready to insert.</p>
+      <label className="mmi-check"><input id="mmi-restore" type="checkbox" checked={cards.restoreCard} onChange={event => setCards({ ...cards, restoreCard: event.target.checked })} /> <span>Add a restore card for {themeMoney(restoreCard.priceCents)}, including standard shipping within the contiguous U.S.</span></label>
+    </section>
+    <section id="purchase"><div className="mmi-purchase">
+      <h2>Purchase <b>MMI 3G+ software</b></h2>
+      {offer?.open ? <>
+        <p><strong>You need a Who’s Steering account for every MMI purchase.</strong> You can create one at checkout.</p>
+        <ol>{steps.map(([id, text, done]) => <li key={id} className={done ? 'done' : undefined}><a href={`#${id}`}>{text}</a>{done && <span aria-label="done"> ✓</span>}</li>)}</ol>
+        <p className="mmi-total"><span>{product.name}</span> <strong>{themeMoney(product.priceCents)}</strong></p>
+        {tier === 'platinum' && <div className="mmi-note"><strong>After you pay, send us your six photos in your account.</strong><p>Allow 12–24 business hours from then for your artwork.</p></div>}
+        <dl><dt>MMI software it needs</dt><dd>{offer.softwareText}</dd><dt>Refunds</dt><dd>{offer.refundText}</dd></dl>
+        <p>Promo codes do not apply to MMI packages.</p>
+        {error && <p className="theme-error" role="alert">{error}</p>}
+        <button type="button" className="mmi-primary" onClick={add}>Add to cart</button>
+      </> : <>
+        <p>{offer ? 'Not on sale yet. Leave your email and we’ll tell you when you can order.' : 'Checking availability…'}</p>
+        {offer && <ProductWaitlist product={THEMES_WAITLIST} button="Tell me when I can order" consentText="Email me when the Audi MMI 3G+ software is available." />}
+      </>}
+    </div></section>
+  </>;
 }
 
 export function MmiThemesCard() {
   return <article className="catalog-accessory-card">
     <Link to={THEMES_PATH} className="catalog-accessory-media" aria-label="Explore the Audi 3G MMI themes"><img src={themeImage(FEATURED_THEMES[0])} alt={themeAlt(FEATURED_THEMES[0], 'home', 'black-a6')} loading="lazy" /><span className="catalog-accessory-label">AUDI</span></Link>
-    <div className="catalog-accessory-body"><h2><Link to={THEMES_PATH}>AUDI 3G MMI THEMES</Link></h2><p className="catalog-accessory-meta">13 Audi models · 6, 7 and 8 series</p><p>18 new looks for the screen you already have, with your own model and color in every theme.</p><div className="catalog-accessory-tags"><span>18 THEMES</span><span>YOUR CAR, YOUR COLOR</span><span>SD CARD INSTALL</span></div><div className="catalog-accessory-price" /><Link className="btn" to={THEMES_PATH}>VIEW DETAILS</Link></div>
+    <div className="catalog-accessory-body"><h2><Link to={THEMES_PATH}>AUDI MMI 3G+ SOFTWARE</Link></h2><p className="catalog-accessory-meta">13 Audi models · 6, 7 and 8 series</p><p>18 switchable themes for the screen you already have. Choose Platinum to put your own car on it.</p><div className="catalog-accessory-tags"><span>18 THEMES</span><span>YOUR CAR, YOUR COLOR</span><span>SD CARD INSTALL</span></div><div className="catalog-accessory-price">From {themeMoney(THEME_OPTIONS.tiers.gold.priceCents)}</div><Link className="btn" to={THEMES_PATH}>VIEW DETAILS</Link></div>
   </article>;
 }
 
 export default function MmiThemes() {
-  const reducedMotion = useReducedMotion();
-  const [car, setCar] = useState('black-a6');
-  const [open, setOpen] = useState(null);
   const [offer, setOffer] = useState(null);
   const [testSite, setTestSite] = useState(false);
+  const [tier, setTier] = useState('gold');
+  const [cards, setCards] = useState({ sdCard: false, restoreCard: false });
+  // The VIN stays here and in memory for the checkout, never in the cart.
+  const [build, setBuild] = useState({ car: '', color: '', optics: THEME_OPTIONS.optics[0], vin: '', version: '', factorySoftware: false });
   useEffect(() => {
     setTestSite(isTestSite());
     apiFetch('/api/theme-orders/offer').then(setOffer, () => setOffer({ open: false }));
   }, []);
-  const compare = originalScreensReady || testSite;
+  useHashScroll(testSite);
+  const set = (key, value) => setBuild(current => ({ ...current, [key]: value }));
   const questions = [
-    ['Does it fit my car?', <>It is made for the 13 models in the <a href="#order">order form list</a>, with the Audi 3G MMI. {offer?.softwareText || 'Not sure about your MMI software?'} <a href="#check-your-car">Check your car</a> before you order.</>],
+    ['Do I need a replacement screen?', 'No. The software uses your factory MMI display, rotary knob and buttons.'],
     ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed, and we can correct it.'],
+    ['Can I change themes after I install?', 'Yes. While parked, open Setup MMI, then Themes, to switch without restarting.'],
+    ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. V1 updates are included at no additional cost.</>],
+    ['How do I upgrade from Gold?', <>Sign in to the account you bought Gold with. Next to your order, you can upgrade for {themeMoney(upgrade.priceCents)}.</>],
+    ['I changed my car. Can the screen change, too?', <>Yes, with Platinum. Choose “Update the look” in your account, send the same six photos again, and get a new download for {themeMoney(THEME_OPTIONS.update.priceCents)}.</>],
     ['How long does the install take?', <>Up to 35 minutes, with the car parked and the MMI on the whole time. See <Link to={INSTALL_PATH}>all the steps</Link>.</>],
-    ['Do I need a new screen?', 'No. The themes run on the original screen, and you use the original MMI knob and buttons.'],
-    ['Can I switch themes myself?', 'Yes. Open Setup MMI, then Themes, and pick one. The MMI does not need a restart.'],
-    ['Do the original functions still work?', 'The themes change how the menus look and add information to them. The navigation map stays Audi’s. What you see depends on the equipment in your car.'],
+    ['What if “Install complete” never appears?', <>Leave the card in and the MMI on. If nothing changes after 35 minutes, contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order number and your MMI software version.</>],
+    ['How do I go back to the original look?', <>With the restore card. It puts Audi’s own screens back and removes everything we added. The file is in your account with every order, with <Link to={`${INSTALL_PATH}#restore`}>steps to use it</Link>. You can also add a <a href="#delivery">ready-made restore card</a> for {themeMoney(restoreCard.priceCents)}, shipped to you.</>],
     CONFIRMED_IN_CAR.spanishAndFrench && ['Which languages are included?', 'English, Spanish and French. The themes follow the language set in the MMI.'],
-    ['When will live gauges be ready?', 'They are in development and have no date yet. Sign up above and we’ll tell you.'],
-    ['How do I go back to the original look?', offer?.restoreText || <>Please <Link to="/contact">ask us</Link> before you order.</>],
-    ['Is this made by Audi?', 'No. WhosSteering? is an independent company, and Audi did not make or approve these themes.'],
+    ['Is this an Audi product?', 'No. Who’s Steering is independent and is not affiliated with, sponsored by or endorsed by AUDI AG.'],
   ].filter(Boolean);
 
-  return <main className="themes-page">
-    <header className="theme-hero">
-      <div><h1>The screen your Audi should have had</h1>
-        <p>18 themes for the Audi 3G MMI, with your own model and color. They install from an SD card, on the screen you already have.</p>
-        <div className="theme-actions"><a className="btn" href="#themes">See all 18 themes</a><a className="btn-outline" href="#check-your-car">Check your car</a></div>
-      </div>
-      <HeroScreen reducedMotion={reducedMotion} />
-    </header>
-    <WaitlistUnsubscribe />
-
-    <section className="theme-section" id="themes">
-      <h2>All 18 themes</h2>
-      <div className="theme-tabs" role="group" aria-label="Example car">{EXAMPLE_CARS.map(item => <button type="button" key={item.id} aria-pressed={car === item.id} onClick={() => setCar(item.id)}>{item.label}</button>)}</div>
-      <p className="theme-note">Three examples. <a href="#order">Your download shows the model, color and trim you order.</a></p>
-      <ul className="theme-grid">{THEMES.map((theme, index) => <ThemeCard key={theme.id} theme={theme} car={car} reducedMotion={reducedMotion} onOpen={() => setOpen(index)} />)}</ul>
-      <p className="theme-note">{SAMPLE_NOTE}</p>
-    </section>
-
-    <section className="theme-section theme-split theme-switch">
-      <img className="theme-list-image" src="/mmi-themes/themes-list.webp" alt="The Themes page in Setup MMI, with Night Run selected" width="800" height="480" loading="lazy" />
-      <div><h2>Switch themes yourself, in the car</h2><p>All 18 are included. Open Setup MMI, then Themes, turn the knob and pick one. Set up themes while parked.</p></div>
-    </section>
-
-    {compare && <Compare car={car} />}
-
-    <section className="theme-section">
-      <h2>More than new pictures</h2>
-      <dl className="theme-features">{EVERY_THEME.map(([title, text]) => <div key={title}><dt>{title}</dt><dd>{text}</dd></div>)}</dl>
-    </section>
-
-    <section className="theme-section theme-split">
-      <div><h2>Audi drive select, redrawn</h2><p>You see the ride height move, with the engine, steering and suspension setting of each mode. Which modes appear depends on the car.</p><p>When the MMI has time during start-up, it opens with your own model and color: the front of the car in the dark, its daytime running lights and the rings.</p></div>
-      <img className="theme-list-image" src={themeImage(THEMES[5], 'drive-select', car)} alt={themeAlt(THEMES[5], 'drive-select', car)} width="800" height="480" loading="lazy" />
-    </section>
-
-    <section className="theme-section theme-split">
-      <h2>The other pages match, too</h2>
-      <div><p>These pages share one new design and take the accent color of your theme.</p><ul className="theme-list">{SHARED_PAGES.map(page => <li key={page}>{page}</li>)}</ul></div>
-    </section>
-
-    <section className="theme-section theme-split" id="gauges">
-      <div><h2>Coming soon</h2><p className="theme-status">In development</p>
-        <h3>Active Gauges</h3><p>Live engine data from a DS1 and other Wi-Fi dongles. Gauges is already in the menu and opens a “coming soon” screen. We are designing three looks: Telemetry Grid, Cockpit and Data Logger.</p>
-        <p className="theme-status">In development</p><h3>Animated seat screens</h3><p>A drawn seat that shows what is moving, and a seat memory screen.</p></div>
-      <div className="theme-order-panel"><h3>Tell me when Gauges is ready</h3><ProductWaitlist product={GAUGES_WAITLIST} button="Tell me" consentText="Email me when Active Gauges is ready." /></div>
-    </section>
-
-    <section className="theme-section theme-split" id="order">
-      <div><h2>Made for your car</h2>
-        <ol className="theme-steps">
-          <li>Pick your car, color and trim, and enter your VIN at checkout.</li>
-          <li>We lock your files to your VIN, and you download them from your account.</li>
-          <li>Copy them to an SD card, put it in the car and follow the steps on the screen.</li>
-          <li>Pick a theme in Setup MMI, then Themes.</li>
+  return <main className="mmi3g">
+    <nav className="mmi-nav" aria-label="Product sections"><div>{SECTIONS.map(([id, label]) => <a key={id} href={`#${id}`}>{label}</a>)}</div></nav>
+    <div className="mmi-page">
+      <section id="overview" className="mmi-hero">
+        <div><h1>Audi MMI 3G+ <b>Software</b></h1>
+          <strong>Custom software by Complaints</strong>
+          <p>Switch between 18 themes on the fly. Preview the Home and Drive Select screens, check your Audi, and choose your package.</p>
+          <div className="mmi-actions"><a className="mmi-primary" href="#fit">Check my Audi</a><a className="mmi-secondary" href="#pricing">Compare packages</a></div></div>
+        <img src={themeImage(APEX)} alt={themeAlt(APEX, 'home', 'black-a6')} width="800" height="480" fetchpriority="high" />
+      </section>
+      <WaitlistUnsubscribe />
+      <Gallery />
+      {(originalScreensReady || testSite) && <Compare car="black-a6" />}
+      <section><h2>Inside the <b>MMI</b></h2>
+        <div className="mmi-three">
+          <div><h3>Home screen</h3><p>Quick access to Car, Media, Radio, Navigation and Telephone. See the time, what is playing, the drive mode, the trip and the oil level status at a glance. The trip is counted by GPS and may differ from your instrument cluster.</p></div>
+          <div><h3>Drive Select</h3><p>See your car in profile as you go through its modes. Engine, steering, suspension and ride height depend on the car’s equipment.</p></div>
+          <div><h3>Matching menus</h3><p>Setup MMI, radio, media, phone, tone, vehicle settings and servicing share one new design. The navigation map stays Audi’s.{CONFIRMED_IN_CAR.trafficPages && ' Traffic messages have their own new page.'}</p></div>
+        </div>
+      </section>
+      <Packages tier={tier} setTier={setTier} />
+      <Fit build={build} set={set} platinum={tier === 'platinum'} />
+      {tier === 'platinum' && <PhotoGuide />}
+      <Purchase offer={offer} build={build} tier={tier} cards={cards} setCards={setCards} />
+      <section id="install"><h2>Set up your <b>SD card</b></h2>
+        <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong> with a <strong>Master Boot Record (MBR)</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, check MBR in Disk Management.</p>
+        <p><a href="https://www.google.com/search?q=full+size+16GB+32GB+SDHC+SD+memory+card+near+me" target="_blank" rel="noopener noreferrer">Find the right SD card near me ↗</a></p>
+        <ol>
+          <li>Download the theme from <Link to="/account">your account</Link> and unzip it. The restore card file is there as well. Put it on a second card, never on the same one.</li>
+          <li>In Chrome or Edge on a computer, “Put on SD card” in your account does this for you. Otherwise copy everything in it straight onto the card, not inside a folder. Eject the card safely.</li>
+          <li>Park the car, turn the MMI on and wait 3 full minutes. Then insert the card.</li>
+          <li>When the screen asks for it, restart the MMI with the keys below and leave the card in.</li>
+          <li>Wait for <strong>“Install complete”</strong>, up to 35 minutes. Then take out the card and restart once more.</li>
         </ol>
-        <p><Link className="theme-link" to={INSTALL_PATH}>Read the full install steps</Link></p>
-        <h3>13 Audi models with the 3G MMI</h3>
-        <ul className="theme-cars">{THEME_OPTIONS.cars.map(item => <li key={item.id}><strong>{item.label}</strong> {item.years}</li>)}</ul>
-      </div>
-      <OrderPanel offer={offer} />
-    </section>
-
-    <CheckYourCar />
-
-    <section className="theme-section theme-faq"><h2>Questions</h2>{questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}</section>
-    {open !== null && <ThemeDialog theme={THEMES[open]} car={car} reducedMotion={reducedMotion} compare={compare} onClose={() => setOpen(null)} onMove={by => setOpen((open + by + THEMES.length) % THEMES.length)} />}
+        <table aria-label="MMI restart controls"><thead><tr><th scope="col">Your car</th><th scope="col">Press together</th></tr></thead><tbody>
+          <tr><td><strong>C7</strong> · A6, S6, RS6, A7, S7, RS7</td><td>MENU, the control knob and the top-right softkey</td></tr>
+          <tr><td><strong>D4</strong> · A8, A8 L, S8, S8 plus</td><td>Hold TONE, the control knob and the top-right softkey</td></tr></tbody></table>
+        <Link className="mmi-secondary" to={INSTALL_PATH}>Read the full install steps</Link>
+      </section>
+      <section id="gauges" className="mmi-two"><div><span className="mmi-tag">In development</span><h2>Active <b>Gauges</b></h2><p>Live engine data from a Dyno Spectrum DS1 and other Wi-Fi dongles, in three looks. There is no date yet. V1 updates are free, so you get it when it is ready.</p></div>
+        <ProductWaitlist product={GAUGES_WAITLIST} button="Tell me when it’s ready" consentText="Email me when Active Gauges is ready." /></section>
+      <section id="support"><h2>Frequently asked <b>questions</b></h2>{questions.map(([question, answer]) => <details key={question}><summary>{question}</summary><p>{answer}</p></details>)}
+        <p className="mmi-support">Contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for support.</p></section>
+    </div>
+    {!(build.car && build.color) && <a className="mmi-floating" href="#select-build">Select your build <span aria-hidden="true">↗</span></a>}
   </main>;
 }

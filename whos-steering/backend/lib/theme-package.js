@@ -3,6 +3,7 @@ const zlib = require('node:zlib');
 const MAX_BYTES = 100 * 1024 * 1024;
 const PACK = 'themes.wspack';
 const REQUIRED = ['run.sh', 'ws.pub', PACK];
+const RESTORE = ['restart/go-on.sh', 'run.sh', 'copie_scr.sh'];
 const reject = message => Object.assign(new Error(message), { status: 400 });
 
 async function readDirectory(file) {
@@ -33,6 +34,18 @@ async function readOrderNumber(file, entry) {
   return start.toString('utf8', 12, 12 + start.readUInt32BE(8)).match(/^order=(.+)$/m)?.[1];
 }
 
+// The restore card is one file for every customer, so it must not be a theme package.
+async function checkRestoreCard(file) {
+  if (file.size > MAX_BYTES) throw reject('The zip is larger than 100 MB.');
+  const names = [...(await readDirectory(file)).keys()];
+  if (names.some(name => /\.pem$/i.test(name) || name.endsWith(PACK) || name.endsWith('ws.pub'))) throw reject('This is a theme package, not the restore card.');
+  if (RESTORE.some(name => !names.includes(name))) {
+    throw reject(names.some(name => name.endsWith(`/${RESTORE[0]}`))
+      ? 'The files are inside a folder. Upload the restore card zip as it is.'
+      : 'This is not the restore card zip.');
+  }
+}
+
 async function checkPackage(file, orderNumber) {
   if (file.size > MAX_BYTES) throw reject('The zip is larger than 100 MB.');
   const entries = await readDirectory(file);
@@ -47,4 +60,4 @@ async function checkPackage(file, orderNumber) {
   if (packed !== orderNumber) throw reject(`This package was made for order ${packed || 'unknown'}, not for ${orderNumber}.`);
 }
 
-module.exports = { checkPackage };
+module.exports = { checkPackage, checkRestoreCard };

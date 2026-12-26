@@ -7,7 +7,7 @@ import Checkout from './Checkout';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS } from '../lib/mmiThemes';
+import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, carImage } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
 import { seoForRoute } from '../lib/seoCatalog';
 
@@ -16,7 +16,7 @@ jest.mock('@stripe/stripe-js', () => ({ loadStripe: jest.fn() }));
 
 // Made up.
 const VIN = 'WAUZZZ4G0EN000000';
-const OFFER = { open: true, priceCents: 12300, refundText: 'Test refund rule', softwareText: 'Test software', restoreText: '' };
+const OFFER = { open: true, refundText: 'Test refund rule', softwareText: 'Test software' };
 const wait = () => act(async () => { await Promise.resolve(); });
 let root, host, answers;
 
@@ -44,69 +44,90 @@ function type(input, value) {
 }
 const button = text => [...host.querySelectorAll('button')].find(item => item.textContent === text);
 
+const PICK = { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics', mmiVersion: 'HN+R_US_AU_P0609', factorySoftware: true };
+
 test('shows all 18 themes for each example car and nothing to buy while sales are closed', async () => {
   await mount(<MmiThemes />);
-  const pictures = () => [...host.querySelectorAll('.theme-card img')].map(image => image.getAttribute('src'));
+  const pictures = () => [...host.querySelectorAll('.mmi-strip img')].map(image => image.getAttribute('src'));
   expect(pictures()).toEqual(THEMES.map(theme => `/mmi-themes/black-a6/home/${theme.id}.webp`));
   act(() => button('Gray S8 plus').click());
   expect(pictures()).toEqual(THEMES.map(theme => `/mmi-themes/gray-s8-plus/home/${theme.id}.webp`));
+  act(() => host.querySelectorAll('.mmi-strip button')[3].click());
+  act(() => button('Drive Select').click());
+  expect(host.querySelector('.mmi-screen').getAttribute('src')).toBe('/mmi-themes/gray-s8-plus/drive-select/04-night-run.webp');
   expect(host.textContent).toContain('Not on sale yet');
   expect(button('Add to cart')).toBeUndefined();
   expect(host.textContent).not.toMatch(/\[(ADD|CONFIRM)\]/);
 });
 
-test('the large view switches screens and closes with Escape', async () => {
-  await mount(<MmiThemes />);
-  act(() => host.querySelectorAll('.theme-card')[3].click());
-  const dialog = host.querySelector('[role="dialog"]');
-  expect(dialog.textContent).toContain('Night Run');
-  act(() => [...dialog.querySelectorAll('button')].find(item => item.textContent === 'Audi drive select').click());
-  expect(dialog.querySelector('img').getAttribute('src')).toBe('/mmi-themes/black-a6/drive-select/04-night-run.webp');
-  act(() => { dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
-  expect(host.querySelector('[role="dialog"]')).toBeNull();
-});
-
-test('an open offer puts the chosen car in the cart at the server price', async () => {
+test('an open offer puts the chosen package in the cart, with its cards and without the VIN', async () => {
   answers['/api/theme-orders/offer'] = OFFER;
   await mount(<MmiThemes />);
   expect(host.textContent).toContain('Test refund rule');
-  type(host.querySelector('#theme-car'), 's8-plus');
-  type(host.querySelector('#theme-color'), 'Daytona Gray');
-  type(host.querySelector('#theme-optics'), 'Black optics');
+  act(() => button('Add to cart').click());
+  expect(host.querySelector('.mmi-purchase [role="alert"]').textContent).toContain('select your model');
+  type(host.querySelector('#mmi-car'), 's8-plus');
+  type(host.querySelector('#mmi-color'), 'Daytona Gray');
+  expect(host.querySelector('.mmi-car img').getAttribute('src')).toBe('/mmi-themes/cars/s8-plus/daytona-gray/black-optics.webp');
+  type(host.querySelector('#mmi-vin'), 'WAUZZZ4G0EN000000');
+  expect(host.textContent).toContain('does not match the model');
+  type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
+  type(host.querySelector('#mmi-version'), 'HN+R_US_AU_P0609');
+  act(() => host.querySelector('#mmi-factory').click());
+  act(() => host.querySelectorAll('.mmi-package input')[1].click());
+  act(() => host.querySelector('#mmi-sd').click());
+  act(() => host.querySelector('#mmi-restore').click());
   act(() => button('Add to cart').click());
   const [item] = JSON.parse(sessionStorage.getItem('ws_cart'));
-  expect(item).toMatchObject({ price: 123, config: { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics' } });
+  expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 169.97, config: { ...PICK, tier: 'platinum', sdCard: true, restoreCard: true } });
+  expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
+});
+
+test('every model, paint and trim has a car picture', () => {
+  THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics => {
+    const picture = `public${carImage({ car: car.id, color, optics })}`;
+    expect([picture, require('fs').existsSync(picture)]).toEqual([picture, true]);
+  })));
 });
 
 test('checkout asks for an account, then for the VIN, and never stores the VIN', async () => {
   answers['/api/theme-orders/offer'] = OFFER;
-  sessionStorage.setItem('ws_cart', JSON.stringify([{ cartId: 1, name: THEME_OPTIONS.name, detail: 'A6', price: 99, config: { productType: 'mmi-theme', car: 'a6', color: 'Daytona Gray', optics: 'Black optics' } }]));
+  const cart = config => sessionStorage.setItem('ws_cart', JSON.stringify([{ cartId: 1, name: 'x', detail: 'S8', price: 1, config: { ...PICK, tier: 'gold', ...config } }]));
+  cart();
   await mount(<Checkout />, '/checkout');
   expect(host.querySelector('a[href="/login?next=/checkout"]')).not.toBeNull();
   expect(host.querySelector('.theme-vin')).toBeNull();
 
-  act(() => root.unmount());
-  root = createRoot(host);
+  const restart = () => { act(() => root.unmount()); root = createRoot(host); };
   sessionStorage.setItem('ws_token', 'test');
   sessionStorage.setItem('ws_user', JSON.stringify({ email: 'driver@example.com' }));
   answers['/api/auth/me'] = { email: 'driver@example.com' };
+  restart();
+  cart({ restoreCard: true });
+  await mount(<Checkout />, '/checkout');
+  expect(host.querySelector('#checkout-address1')).not.toBeNull();
+  expect(host.textContent).toContain('$94.98');
+  restart();
+  cart();
   await mount(<Checkout />, '/checkout');
   expect(host.querySelector('#checkout-address1')).toBeNull();
   expect(host.querySelector('#checkout-email').readOnly).toBe(true);
-  expect(host.textContent).toContain('$123.00');
+  expect(host.textContent).toContain('$69.99');
+  expect(host.textContent).toContain('Promo codes do not apply');
 
   type(host.querySelector('#checkout-name'), 'Test Driver');
   const pay = [...host.querySelectorAll('button')].find(item => item.textContent.startsWith('Continue to payment'));
+  const [vin, repeat] = host.querySelectorAll('.theme-vin input.fi');
+  type(vin, 'WAU');
   await act(async () => pay.click());
   expect(host.querySelector('.theme-vin [role="alert"]').textContent).toContain('17-character');
-  const [vin, repeat] = host.querySelectorAll('.theme-vin input.fi');
   type(vin, 'wauzzz4g0en 000000');
   type(repeat, VIN);
   act(() => host.querySelector('.theme-vin input[type="checkbox"]').click());
   await act(async () => pay.click());
   const call = apiFetch.mock.calls.find(([path]) => path === '/api/checkout/create-intent');
   const [line] = JSON.parse(call[1].body).cartItems;
-  expect(line).toMatchObject({ price: 123, vinRepeat: VIN, vinConfirmed: true });
+  expect(line).toMatchObject({ price: 69.99, vinRepeat: VIN, vinConfirmed: true });
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
 });
 
@@ -119,7 +140,7 @@ test('the install page shows only the restart keys of the chosen car', async () 
   expect(host.textContent).not.toContain('Hold TONE');
 });
 
-test('the slider moves by keyboard and shows a plain placeholder without the original pictures', async () => {
+test('the slider moves by keyboard and shows the original Audi screen', async () => {
   await mount(<ThemeSlider theme={THEMES[0]} />);
   const slider = host.querySelector('[role="slider"]');
   const key = name => act(() => { slider.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true })); });
@@ -129,7 +150,7 @@ test('the slider moves by keyboard and shows a plain placeholder without the ori
   expect(slider.getAttribute('aria-valuenow')).toBe('5');
   key('End');
   expect(host.querySelector('.theme-slider').style.getPropertyValue('--pos')).toBe('100%');
-  if (!originalScreensReady) expect(host.textContent).toContain('Original Audi screen: photo coming soon');
+  if (originalScreensReady) expect(host.querySelector('img[alt="Original Audi Home screen"]')).not.toBeNull();
 });
 
 test('both pages are open to search engines', () => {
