@@ -1,3 +1,5 @@
+import MotionButton from './MotionButton';
+
 const ITEMS = [
   '❄ Merry Christmas from Who’s Steering',
   '⚡ Handcrafted to your exact specification',
@@ -16,13 +18,6 @@ export default function AnnouncementBar() {
   return (
     <>
       <style>{`
-        @media(prefers-reduced-motion:reduce) {
-          .shipping-promo { position:absolute;left:0;top:0;bottom:0;z-index:3;display:flex;align-items:center;padding:0 18px;background:#101813;color:#4ade80;font-family:Rajdhani,sans-serif;font-size:13px;font-weight:700;letter-spacing:.7px;box-shadow:12px 0 20px #10181355; }
-        .shipping-promo-short {display:none}
-        .shipping-promo + .ticker-track {padding-left:300px}
-        @media(max-width:600px){.shipping-promo{padding:0 12px;font-size:12px}.shipping-promo-long{display:none}.shipping-promo-short{display:inline}.shipping-promo + .ticker-track{padding-left:145px}}
-        .ticker-track { animation: none!important; }
-        }
         @keyframes ticker {
           0%   { transform: translateX(0); }
           100% { transform: translateX(-50%); }
@@ -31,6 +26,8 @@ export default function AnnouncementBar() {
         .shipping-promo-short {display:none}
         .shipping-promo + .ticker-track {padding-left:300px}
         @media(max-width:600px){.shipping-promo{padding:0 12px;font-size:12px}.shipping-promo-long{display:none}.shipping-promo-short{display:inline}.shipping-promo + .ticker-track{padding-left:145px}}
+        .ticker-track ~ .motion-button { position:absolute;right:0;top:0;z-index:3;width:36px;height:31px;border:0;border-radius:0;background:#101813; }
+        .ticker-track ~ .motion-button:focus-visible { outline-offset:-3px; }
         .ticker-track {
           display: flex;
           width: max-content;
@@ -70,6 +67,7 @@ export default function AnnouncementBar() {
             </span>
           ))}
         </div>
+        <MotionButton />
       </div>
     </>
   );

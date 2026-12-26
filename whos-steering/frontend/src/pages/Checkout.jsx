@@ -546,7 +546,7 @@ export default function Checkout() {
           <div style={{ marginTop: 20, padding: '12px 0', borderTop: '1px solid var(--b)', fontSize: 14, color: 'var(--t)', lineHeight: 1.9 }}>
             {!mmiOnly && <>🛡 6 Month Warranty<br /></>}
             {hasThemes && <>MMI package: you download it from your account when your files are ready. We’ll email you.<br /></>}
-            {hasCard && <>📦 We ship your card within the contiguous U.S.<br /></>}
+            {hasCard && <>📦 Free shipping for your cards within the contiguous U.S.<br /></>}
             {hasCustomWheels && <>⏱ 3–5 Week Custom Build Time<br /></>}
             {hasInStockWheels && <>📦 In-stock wheels are already built<br /></>}
             {hasCustomWheels && <>📦 Made-to-order wheels ship when complete<br /></>}

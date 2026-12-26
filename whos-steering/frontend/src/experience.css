@@ -523,3 +523,9 @@ body[data-route=configure] .ob.on {
 .site-header-original .account-link.active { color:var(--y); box-shadow:0 2px var(--y); }
 @media(max-width:1000px) { .site-header-original { gap:14px; padding:0 20px; } .site-header-original .desktop-links { gap:16px; } .site-header-original a { font-size:12px; } }
 @media(max-width:780px) { .site-header-original > .site-logo { position:static; transform:none; } .site-header-original .header-actions { margin-left:auto; } }
+
+/* The visitor's pause button, or a device that asks for less motion. See lib/motion.js. */
+[data-motion=off] :is(.ticker-track, .orbit-belt, .christmas-lights span, .cluster-coming i, .cluster-hotspot > span, .lighting-hotspot),
+[data-motion=off] :is(.cluster-hotspot > span, .lighting-hotspot, .lighting-hotspot > span)::after,
+[data-motion=off] .lighting-hotspot::before { animation-play-state: paused !important; }
+[data-motion=on] .ticker-track { animation: ticker 38s linear infinite !important; }

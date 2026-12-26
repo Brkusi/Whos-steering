@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ORIGINAL_SCREENS, originalScreensReady } from '../lib/mmiThemeSettings';
 import { SCREENS, themeAlt, themeImage } from '../lib/mmiThemes';
+import { useMotion } from '../lib/motion';
 import './ThemeSlider.css';
 
-const HOLD_ORIGINAL = 1200, SLIDE = 1400, HOLD_THEME = 3000, RESUME = 6000;
+const HOLD_ORIGINAL = 1200, SLIDE = 1400, HOLD_THEME = 3000, RESUME = 800;
 const ease = t => (t < .5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 const clamp = value => Math.min(100, Math.max(0, value));
 
@@ -12,8 +13,7 @@ const clamp = value => Math.min(100, Math.max(0, value));
 export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', onNext, onDone }) {
   const root = useRef(null), handle = useRef(null);
   const position = useRef(100), drag = useRef(null), resumeAt = useRef(0);
-  const [playing, setPlaying] = useState(true);
-  const [still, setStill] = useState(false);
+  const still = !useMotion();
   const [visible, setVisible] = useState(false);
   const next = useRef({ onNext, onDone });
   next.current = { onNext, onDone };
@@ -28,13 +28,9 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
   }, []);
 
   useEffect(() => {
-    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!query) return undefined;
-    const update = () => { setStill(query.matches); if (query.matches) moveTo(50); };
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, [moveTo]);
+    // Paused before it ever moved: show half of each screen.
+    if (still && position.current === 100) moveTo(50);
+  }, [still, moveTo]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined;
@@ -47,7 +43,7 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
   }, []);
 
   useEffect(() => {
-    if (!playing || still || !visible) return undefined;
+    if (still || !visible) return undefined;
     let frame, stopped = false, step = position.current >= 99 ? 'original' : 'uncover', started = null, from = position.current;
     const go = (name, now) => { step = name; started = now; from = position.current; };
     const tick = now => {
@@ -74,7 +70,7 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
     const start = () => { if (!stopped) frame = requestAnimationFrame(tick); };
     (picture.decode ? picture.decode() : Promise.resolve()).then(start, start);
     return () => { stopped = true; cancelAnimationFrame(frame); };
-  }, [playing, still, visible, image, moveTo]);
+  }, [still, visible, image, moveTo]);
 
   const touched = () => { resumeAt.current = performance.now() + RESUME; };
   const follow = event => {
@@ -105,7 +101,7 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
 
   return <div className="theme-slider" ref={root} style={{ '--accent': theme.accent }}>
     <div className="theme-slider-labels">
-      <span>Original Audi screen{car === 'black-a6' ? '' : ' (from an A6)'}</span>
+      <span>Audi’s original screen, creator’s car</span>
       <span>WhosSteering? {theme.name}</span>
     </div>
     <div className="theme-slider-frame" onPointerDown={onPointerDown} onPointerMove={onPointerMove} onPointerUp={onPointerEnd} onPointerCancel={onPointerEnd}>
@@ -119,6 +115,5 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
         </div>
       </div>
     </div>
-    {!still && !onDone && <button type="button" className="theme-text-button theme-slider-play" aria-pressed={!playing} onClick={() => { resumeAt.current = 0; setPlaying(!playing); }}>{playing ? 'Pause the slide' : 'Play the slide'}</button>}
   </div>;
 }

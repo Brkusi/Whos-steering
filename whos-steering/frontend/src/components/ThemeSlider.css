@@ -12,4 +12,3 @@
 .theme-slider-handle span { position: absolute; top: 50%; left: 0; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: #fff; color: #111; transform: translateY(-50%); }
 .theme-slider-handle:focus-visible { outline: none; }
 .theme-slider-handle:focus-visible span { outline: 3px solid var(--y); outline-offset: 3px; }
-.theme-slider-play { margin-top: 12px; }

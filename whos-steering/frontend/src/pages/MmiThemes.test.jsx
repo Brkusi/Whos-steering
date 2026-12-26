@@ -7,7 +7,7 @@ import Checkout from './Checkout';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, carImage } from '../lib/mmiThemes';
+import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
 import { seoForRoute } from '../lib/seoCatalog';
 
@@ -53,7 +53,9 @@ test('shows all 18 themes for each example car and nothing to buy while sales ar
   act(() => button('Gray S8 plus').click());
   expect(pictures()).toEqual(THEMES.map(theme => `/mmi-themes/gray-s8-plus/home/${theme.id}.webp`));
   act(() => host.querySelectorAll('.mmi-strip button')[3].click());
-  act(() => button('Drive Select').click());
+  act(() => button('Audi drive select').click());
+  expect(host.querySelector('.theme-slider-theme').getAttribute('src')).toBe('/mmi-themes/gray-s8-plus/drive-select/04-night-run.webp');
+  act(() => button('Theme only').click());
   expect(host.querySelector('.mmi-screen').getAttribute('src')).toBe('/mmi-themes/gray-s8-plus/drive-select/04-night-run.webp');
   expect(host.textContent).toContain('Not on sale yet');
   expect(button('Add to cart')).toBeUndefined();
@@ -79,8 +81,19 @@ test('an open offer puts the chosen package in the cart, with its cards and with
   act(() => host.querySelector('#mmi-restore').click());
   act(() => button('Add to cart').click());
   const [item] = JSON.parse(sessionStorage.getItem('ws_cart'));
-  expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 169.97, config: { ...PICK, tier: 'platinum', sdCard: true, restoreCard: true } });
+  expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 179.97, config: { ...PICK, tier: 'platinum', sdCard: true, restoreCard: true } });
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
+});
+
+test('the purchase buttons lead to the purchase box', async () => {
+  await mount(<MmiThemes />);
+  expect(host.querySelector('#purchase')).not.toBeNull();
+  ['.mmi-start', '.mmi-floating'].forEach(name => {
+    expect(host.querySelector(name).textContent).toContain('Start my purchase');
+    expect(host.querySelector(name).getAttribute('href')).toBe('#purchase');
+  });
+  expect(button('Creator’s car')).toBeDefined();
+  expect(host.textContent).not.toContain('Black A6');
 });
 
 test('every model, paint and trim has a car picture', () => {
@@ -106,13 +119,13 @@ test('checkout asks for an account, then for the VIN, and never stores the VIN',
   cart({ restoreCard: true });
   await mount(<Checkout />, '/checkout');
   expect(host.querySelector('#checkout-address1')).not.toBeNull();
-  expect(host.textContent).toContain('$94.98');
+  expect(host.textContent).toContain('$104.98');
   restart();
   cart();
   await mount(<Checkout />, '/checkout');
   expect(host.querySelector('#checkout-address1')).toBeNull();
   expect(host.querySelector('#checkout-email').readOnly).toBe(true);
-  expect(host.textContent).toContain('$69.99');
+  expect(host.textContent).toContain('$79.99');
   expect(host.textContent).toContain('Promo codes do not apply');
 
   type(host.querySelector('#checkout-name'), 'Test Driver');
@@ -127,7 +140,7 @@ test('checkout asks for an account, then for the VIN, and never stores the VIN',
   await act(async () => pay.click());
   const call = apiFetch.mock.calls.find(([path]) => path === '/api/checkout/create-intent');
   const [line] = JSON.parse(call[1].body).cartItems;
-  expect(line).toMatchObject({ price: 69.99, vinRepeat: VIN, vinConfirmed: true });
+  expect(line).toMatchObject({ price: 79.99, vinRepeat: VIN, vinConfirmed: true });
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
 });
 
@@ -155,4 +168,26 @@ test('the slider moves by keyboard and shows the original Audi screen', async ()
 
 test('both pages are open to search engines', () => {
   [THEMES_PATH, INSTALL_PATH].forEach(path => expect(seoForRoute(path)).toMatchObject({ noindex: false, canonical: `https://whossteering.com${path}/` }));
+});
+
+test('the start-up animation of the chosen car plays by itself and can be paused', async () => {
+  const fs = require('fs'), path = require('path');
+  await mount(<MmiThemes />);
+  const inBuy = () => host.querySelector('#purchase .mmi-boot');
+  expect(inBuy().textContent).toContain('example');
+  type(host.querySelector('#mmi-car'), 's8-plus');
+  type(host.querySelector('#mmi-color'), 'Glacier White Metallic');
+  type(host.querySelector('#mmi-optics'), 'Aluminium optics');
+  const wanted = bootImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
+  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(wanted);
+  expect(host.querySelector('video')).toBeNull();
+  act(() => inBuy().querySelector('[aria-label="Pause moving pictures"]').click());
+  const still = carImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(still);
+  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(still);
+  act(() => inBuy().querySelector('[aria-label="Play moving pictures"]').click());
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
+  THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics =>
+    expect(fs.existsSync(path.join(__dirname, '../../public', bootImage({ car: car.id, color, optics })))).toBe(true))));
 });

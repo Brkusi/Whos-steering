@@ -1,0 +1,3 @@
+.motion-button { flex: none; display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 1px solid #6b6d73; border-radius: 50%; background: #16181d; color: #e6e6e6; vertical-align: middle; cursor: pointer; }
+.motion-button:hover { border-color: #e8b800; color: #e8b800; }
+.motion-button:focus-visible { outline: 2px solid #e8b800; outline-offset: 2px; }

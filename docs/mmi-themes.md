@@ -26,12 +26,12 @@ A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kep
 
 | | Price | |
 |---|---|---|
-| Gold | $69.99 | 18 themes with our standard car pictures |
-| Platinum | $109.99 | The same, made from six photos of the customer's own car |
+| Gold | $79.99 | 18 themes with our standard car pictures |
+| Platinum | $119.99 | The same, made from six photos of the customer's own car |
 | Platinum upgrade | $59.99 | For a finished Gold order |
 | Card update | $19.99 | For a finished Platinum order, after changes to the car |
-| Prebuilt SD card | +$34.99 | Shipped within the contiguous U.S. |
-| Restore card | +$24.99 | Shipped within the contiguous U.S., for any package |
+| Prebuilt SD card | +$34.99 | Optional, free shipping within the contiguous U.S. |
+| Restore card | +$24.99 | Optional, free shipping within the contiguous U.S., for any package |
 
 Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The server uses the same file. Promo codes do not apply.
 
@@ -57,12 +57,14 @@ Admin, Theme downloads lists what is missing: refund rule, MMI software, the res
 - This repository is public. No theme files, order zips, keys or VINs belong in it.
 - The VIN is kept only with the order. It is not in the cart, web addresses, logs, file names, emails or payment data. Customers see its last 4 characters.
 - Say "locked to your VIN". Do not promise that the files cannot be copied.
+- The start-up animations in `public/mmi-themes/boot/<car>/<color>/<optics>.webp` are looping pictures, not videos, so phones play them without a tap. They have the timing and pictures of the approved boot screens.
+- Everything that moves plays by itself. One small pause button (`MotionButton.jsx`, `lib/motion.js`) stops and starts all of it, as WCAG 2.2.2 asks. The choice is kept for the next visit. A device that asks for less motion starts paused. New moving parts must follow this switch.
 
 ## Switches
 
 `frontend/src/lib/mmiThemeSettings.js`:
 
-- `originalScreensReady`: shows the before and after slider. The original screens are photos from our own car in `public/mmi-themes/before/`.
+- `originalScreensReady`: shows the before and after view in the themes section. The original screens in `public/mmi-themes/before/` are cleaned-up photos of our own car. Its Drive Select has two modes, Efficiency and Race, that stock U.S. cars do not have.
 - `CONFIRMED_IN_CAR`: features that stay hidden until they are checked in the car.
 
 Cars, years, colors and trims: `frontend/src/lib/mmiThemeOptions.json`, used by the page and by the server.

@@ -6,18 +6,22 @@ import DirectionalArrow from './DirectionalArrow';
 import './MmiHomeFeature.css';
 
 const screenshot = '/mmi-themes/black-a6/home/05-apex.webp';
+const PURCHASE = `${THEMES_PATH}#purchase`;
 const dismissal = 'ws_mmi_home_popup_v1';
 
 export function MmiShowroomLink() {
   return (
-    <Link className="mmi-showroom-link" to={THEMES_PATH}>
-      <img className="mmi-showroom-image" src={screenshot} alt="" width="800" height="480" loading="lazy" />
-      <span className="mmi-showroom-copy">
-        <strong>Audi MMI 3G+ Software</strong>
-        <span>18 switchable themes for your Audi</span>
-      </span>
-      <span className="mmi-showroom-action">Explore MMI <DirectionalArrow /></span>
-    </Link>
+    <div className="mmi-showroom-link">
+      <Link className="mmi-showroom-main" to={THEMES_PATH}>
+        <img className="mmi-showroom-image" src={screenshot} alt="" width="800" height="480" loading="lazy" />
+        <span className="mmi-showroom-copy">
+          <strong>Audi MMI 3G+ Software</strong>
+          <span>18 switchable themes for your Audi</span>
+        </span>
+        <span className="mmi-showroom-action">Explore MMI <DirectionalArrow /></span>
+      </Link>
+      <Link className="mmi-showroom-buy" to={PURCHASE}>Start my purchase</Link>
+    </div>
   );
 }
 
@@ -57,8 +61,8 @@ export default function MmiHomeFeature() {
           <h2 id="mmi-popup-title">Audi MMI <em>3G+ Software</em></h2>
           <p>Switch between 18 cockpit themes. Choose Platinum to put your own car in the interface and on the startup screen.</p>
           <div className="mmi-popup-actions">
-            <Link className="btn" to={THEMES_PATH}>Explore Audi MMI</Link>
-            <a href={`${THEMES_PATH}#fit`}>Check my Audi <DirectionalArrow /></a>
+            <Link className="btn" to={PURCHASE}>Start my purchase</Link>
+            <Link to={THEMES_PATH}>Explore Audi MMI <DirectionalArrow /></Link>
           </div>
         </div>
       </section>

@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { WHEEL_STYLES } from '../lib/wheelStyles';
 import './RevolvingShowroom.css';
 import WheelPicker from './WheelPicker';
+import MotionButton from './MotionButton';
+import { useMotion } from '../lib/motion';
 import DirectionalArrow from './DirectionalArrow';
 import workshop from '../assets/hero/prototyping-workshop.webp';
 
@@ -120,13 +122,12 @@ export function WheelArt({wheel}) {
 }
 export default function RevolvingShowroom({ bannerAccessory } = {}) {
   const [selected,setSelected]=useState(null);
-  const [paused,setPaused]=useState(false);
+  const moving=useMotion();
   const back=useRef(null),triggers=useRef([]),last=useRef(null),belt=useRef(null),scrubber=useRef(null),gesture=useRef(null),suppressClick=useRef(false);
   const id=useId();
   const open=(wheel,index)=>{last.current=index;setSelected(wheel);};
   const close=()=>setSelected(null);
   useEffect(()=>{if(selected){back.current?.focus();back.current?.closest('.orbit-stage')?.scrollIntoView?.({block:'start'});}else if(last.current!==null)triggers.current[last.current]?.focus({preventScroll:true});},[selected]);
-  const running=!selected&&!paused;
   const seek = useCallback((fraction,relative=false) => {
     const animation=belt.current?.getAnimations?.()[0];
     if(!animation)return;
@@ -203,7 +204,7 @@ export default function RevolvingShowroom({ bannerAccessory } = {}) {
       }} onPointerUp={()=>{gesture.current=null;}} onPointerCancel={()=>{gesture.current=null;}} onClickCapture={event=>{
         if(suppressClick.current){event.preventDefault();event.stopPropagation();suppressClick.current=false;}
       }}>
-        <div ref={belt} className="orbit-belt" style={{animationPlayState:running?'running':'paused','--orbit-play-state':running?'running':'paused'}} aria-label="All configurable steering wheels">
+        <div ref={belt} className="orbit-belt" aria-label="All configurable steering wheels">
           {[0,1].map(copy=><div className="orbit-group" key={copy}>
             {SHOWROOM_WHEELS.map((wheel,index)=><button key={wheel.brand+wheel.style} type="button" className="orbit-wheel" ref={el=>{if(copy===0)triggers.current[index]=el;}} aria-hidden={copy===1?true:undefined} tabIndex={selected||copy===1?-1:0} onClick={()=>open(wheel,index)} aria-label={`View ${wheelName(wheel)} style wheel`} aria-controls={selected?id:undefined}>
               <span className="orbit-light" aria-hidden="true"><i/></span><span className="orbit-wheel-art"><WheelArt wheel={wheel}/></span><span className="orbit-wheel-label"><b>{BRANDS[wheel.brand]}</b><span>{wheel.label} style</span>{audiFitment(wheel)&&<span className="orbit-wheel-fitment">All Audi’s 2011+</span>}<span className="orbit-bf-tag"><WheelDiscountTag/></span><small>SELECT WHEEL <DirectionalArrow/></small></span><span className="orbit-plinth" aria-hidden="true"/>
@@ -223,7 +224,7 @@ export default function RevolvingShowroom({ bannerAccessory } = {}) {
       <div className="orbit-scrub-track"><label htmlFor={`${id}-scrub`}>BROWSE AT YOUR PACE <span>Drag to explore faster</span></label><input ref={scrubber} id={`${id}-scrub`} aria-label="Browse wheel collection" type="range" min="0" max="1000" step="1" defaultValue="0" disabled={!!selected} onChange={event=>seek(Math.min(Number(event.target.value),999)/1000)}/></div>
       <button type="button" disabled={!!selected} onClick={()=>seek(1/SHOWROOM_WHEELS.length,true)} aria-label="Next wheel in collection">›</button>
     </div>
-    <div className="orbit-toolbar"><p><span className="orbit-live-dot"/> {selected?'YOUR WHEEL, UP CLOSE':running?'THE COLLECTION IS IN MOTION':'TAKE YOUR TIME. FIND YOUR STYLE.'}{!selected&&<span className="orbit-swipe-hint"> · SWIPE TO EXPLORE</span>}</p><div><button type="button" aria-label={paused?'Play wheel collection':'Pause wheel collection'} aria-pressed={paused} onClick={()=>setPaused(!paused)}>{paused?'Play':'Pause'}</button><WheelPicker wheels={SHOWROOM_WHEELS} nameForWheel={wheelName} onChoose={open}/><span className="orbit-count">{SHOWROOM_WHEELS.length} WHEELS · 6 BRANDS</span></div></div>
+    <div className="orbit-toolbar"><p><span className="orbit-live-dot"/> {selected?'YOUR WHEEL, UP CLOSE':moving?'THE COLLECTION IS IN MOTION':'TAKE YOUR TIME. FIND YOUR STYLE.'}{!selected&&<span className="orbit-swipe-hint"> · SWIPE TO EXPLORE</span>}</p><div><MotionButton/><WheelPicker wheels={SHOWROOM_WHEELS} nameForWheel={wheelName} onChoose={open}/><span className="orbit-count">{SHOWROOM_WHEELS.length} WHEELS · 6 BRANDS</span></div></div>
     <Link className="orbit-chat" to="/contact" aria-label="Have a question? Contact us"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 3V5Z"/><path d="M9 10h6M9 13h4"/></svg><span>Have a question?</span></Link>
   </section>;
 }
