@@ -1,16 +1,15 @@
 import { useSyncExternalStore } from 'react';
 
-// One switch for everything on the site that moves by itself. It plays unless the visitor
-// pauses it, or their device asks for less motion. The choice is kept for the next visit.
+// One switch for everything on the site that moves by itself. It plays on every device, also
+// with Reduce Motion on (BRIAN, 2026-12-26), until the visitor pauses it. The choice is kept.
 const KEY = 'ws_motion';
 const listeners = new Set();
 let choice;
 
 const saved = () => { try { return localStorage.getItem(KEY); } catch { return null; } };
-const lessMotion = () => Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches);
 
 export function motionOn() {
-  if (choice === undefined) choice = saved() || (lessMotion() ? 'off' : 'on');
+  if (choice === undefined) choice = saved() || 'on';
   return choice === 'on';
 }
 // The CSS animations read this attribute, see experience.css.
