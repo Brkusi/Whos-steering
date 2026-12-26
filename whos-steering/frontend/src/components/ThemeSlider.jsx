@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ORIGINAL_SCREENS, originalScreensReady } from '../lib/mmiThemeSettings';
 import { SCREENS, themeAlt, themeImage } from '../lib/mmiThemes';
+import { useMotion } from '../lib/motion';
 import './ThemeSlider.css';
 
 const HOLD_ORIGINAL = 1200, SLIDE = 1400, HOLD_THEME = 3000, RESUME = 800;
@@ -12,7 +13,7 @@ const clamp = value => Math.min(100, Math.max(0, value));
 export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', onNext, onDone }) {
   const root = useRef(null), handle = useRef(null);
   const position = useRef(100), drag = useRef(null), resumeAt = useRef(0);
-  const [still, setStill] = useState(false);
+  const still = !useMotion();
   const [visible, setVisible] = useState(false);
   const next = useRef({ onNext, onDone });
   next.current = { onNext, onDone };
@@ -27,13 +28,9 @@ export default function ThemeSlider({ theme, screen = 'home', car = 'black-a6', 
   }, []);
 
   useEffect(() => {
-    const query = window.matchMedia?.('(prefers-reduced-motion: reduce)');
-    if (!query) return undefined;
-    const update = () => { setStill(query.matches); if (query.matches) moveTo(50); };
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, [moveTo]);
+    // Paused before it ever moved: show half of each screen.
+    if (still && position.current === 100) moveTo(50);
+  }, [still, moveTo]);
 
   useEffect(() => {
     if (typeof IntersectionObserver === 'undefined') return undefined;

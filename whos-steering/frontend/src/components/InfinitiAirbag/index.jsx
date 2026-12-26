@@ -1,4 +1,5 @@
 import FeatureWizard from '../FeatureWizard';
+import { motionOn } from '../../lib/motion';
 import { useEffect, useRef, useState } from 'react';
 import { COLORS, STITCH_COLORS } from '../../lib/data';
 import { INFINITI_LOGO_FINISHES, INFINITI_LED_REGULAR_CENTS, INFINITI_LED_SALE_CENTS, infinitiEmblemExtraCents, airbagMoney, infinitiLogoPalette, normalizeInfinitiAirbag, infinitiAirbagSummary, infinitiAirbagProduct, INFINITI_LED_NOTICE } from '../../lib/infinitiAirbagConfiguration';
@@ -23,8 +24,9 @@ export function InfinitiAirbagPreview({ config, productId, children }) {
       if (JSON.parse(key).infinitiLogoFinish === 'LED') {
         const animate = now => {
           if (generation.current !== id || !canvas.current) return;
-          if (started === undefined) started = now;
-          if (!document.hidden) drawInfinitiLedFrame(canvas.current, buffer, now - started, product.id);
+          const first = started === undefined;
+          if (first) started = now;
+          if (first || (motionOn() && !document.hidden)) drawInfinitiLedFrame(canvas.current, buffer, now - started, product.id);
           frame = requestAnimationFrame(animate);
         };
         frame = requestAnimationFrame(animate);

@@ -170,7 +170,7 @@ test('both pages are open to search engines', () => {
   [THEMES_PATH, INSTALL_PATH].forEach(path => expect(seoForRoute(path)).toMatchObject({ noindex: false, canonical: `https://whossteering.com${path}/` }));
 });
 
-test('the start-up animation of the chosen car plays without a way to stop it', async () => {
+test('the start-up animation of the chosen car plays by itself and can be paused', async () => {
   const fs = require('fs'), path = require('path');
   await mount(<MmiThemes />);
   const inBuy = () => host.querySelector('#purchase .mmi-boot');
@@ -182,7 +182,12 @@ test('the start-up animation of the chosen car plays without a way to stop it', 
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
   expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(wanted);
   expect(host.querySelector('video')).toBeNull();
-  expect([...host.querySelectorAll('button')].filter(button => /pause|play/i.test(button.textContent))).toEqual([]);
+  act(() => inBuy().querySelector('[aria-label="Pause moving pictures"]').click());
+  const still = carImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(still);
+  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(still);
+  act(() => inBuy().querySelector('[aria-label="Play moving pictures"]').click());
+  expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
   THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics =>
     expect(fs.existsSync(path.join(__dirname, '../../public', bootImage({ car: car.id, color, optics })))).toBe(true))));
 });

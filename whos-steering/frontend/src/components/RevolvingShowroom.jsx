@@ -5,6 +5,8 @@ import { Link } from 'react-router-dom';
 import { WHEEL_STYLES } from '../lib/wheelStyles';
 import './RevolvingShowroom.css';
 import WheelPicker from './WheelPicker';
+import MotionButton from './MotionButton';
+import { useMotion } from '../lib/motion';
 import DirectionalArrow from './DirectionalArrow';
 import workshop from '../assets/hero/prototyping-workshop.webp';
 
@@ -120,6 +122,7 @@ export function WheelArt({wheel}) {
 }
 export default function RevolvingShowroom({ bannerAccessory } = {}) {
   const [selected,setSelected]=useState(null);
+  const moving=useMotion();
   const back=useRef(null),triggers=useRef([]),last=useRef(null),belt=useRef(null),scrubber=useRef(null),gesture=useRef(null),suppressClick=useRef(false);
   const id=useId();
   const open=(wheel,index)=>{last.current=index;setSelected(wheel);};
@@ -221,7 +224,7 @@ export default function RevolvingShowroom({ bannerAccessory } = {}) {
       <div className="orbit-scrub-track"><label htmlFor={`${id}-scrub`}>BROWSE AT YOUR PACE <span>Drag to explore faster</span></label><input ref={scrubber} id={`${id}-scrub`} aria-label="Browse wheel collection" type="range" min="0" max="1000" step="1" defaultValue="0" disabled={!!selected} onChange={event=>seek(Math.min(Number(event.target.value),999)/1000)}/></div>
       <button type="button" disabled={!!selected} onClick={()=>seek(1/SHOWROOM_WHEELS.length,true)} aria-label="Next wheel in collection">›</button>
     </div>
-    <div className="orbit-toolbar"><p><span className="orbit-live-dot"/> {selected?'YOUR WHEEL, UP CLOSE':'THE COLLECTION IS IN MOTION'}{!selected&&<span className="orbit-swipe-hint"> · SWIPE TO EXPLORE</span>}</p><div><WheelPicker wheels={SHOWROOM_WHEELS} nameForWheel={wheelName} onChoose={open}/><span className="orbit-count">{SHOWROOM_WHEELS.length} WHEELS · 6 BRANDS</span></div></div>
+    <div className="orbit-toolbar"><p><span className="orbit-live-dot"/> {selected?'YOUR WHEEL, UP CLOSE':moving?'THE COLLECTION IS IN MOTION':'TAKE YOUR TIME. FIND YOUR STYLE.'}{!selected&&<span className="orbit-swipe-hint"> · SWIPE TO EXPLORE</span>}</p><div><MotionButton/><WheelPicker wheels={SHOWROOM_WHEELS} nameForWheel={wheelName} onChoose={open}/><span className="orbit-count">{SHOWROOM_WHEELS.length} WHEELS · 6 BRANDS</span></div></div>
     <Link className="orbit-chat" to="/contact" aria-label="Have a question? Contact us"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v11H9l-4 3V5Z"/><path d="M9 10h6M9 13h4"/></svg><span>Have a question?</span></Link>
   </section>;
 }

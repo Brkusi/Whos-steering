@@ -1,3 +1,4 @@
+import { forgetMotion } from '../lib/motion';
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MemoryRouter} from 'react-router-dom';
@@ -89,15 +90,21 @@ test('R8 studio backdrop is transparent while dark carbon and the white center s
 });
 
 
-test('nothing pauses the collection, also when reduced motion is enabled', () => {
- const matchMedia = window.matchMedia, original = global.Image;
- window.matchMedia = jest.fn(() => ({matches:true})); global.Image=class {};
- const host=document.createElement('div'); const root=createRoot(host);
- act(()=>root.render(<MemoryRouter><RevolvingShowroom/></MemoryRouter>));
- expect([...host.querySelectorAll('button')].filter(el=>/pause|play/i.test(el.textContent+el.getAttribute('aria-label')))).toEqual([]);
- act(()=>host.querySelector('.orbit-wheel').click());
- expect(host.querySelector('.orbit-belt').style.animationPlayState).not.toBe('paused');
- act(()=>root.unmount()); window.matchMedia=matchMedia; global.Image=original;
+test('the collection moves by itself, can be paused, and starts paused when the device asks for less motion', () => {
+ const matchMedia = window.matchMedia, original = global.Image; global.Image=class {};
+ const show=()=>{forgetMotion();const host=document.createElement('div');const root=createRoot(host);act(()=>root.render(<MemoryRouter><RevolvingShowroom/></MemoryRouter>));return {host,root};};
+ localStorage.clear();
+ let page=show();
+ expect(document.documentElement.dataset.motion).toBe('on');
+ act(()=>page.host.querySelector('[aria-label="Pause moving pictures"]').click());
+ expect(document.documentElement.dataset.motion).toBe('off');
+ act(()=>page.root.unmount());page=show();
+ expect(document.documentElement.dataset.motion).toBe('off');
+ act(()=>page.root.unmount());localStorage.clear();window.matchMedia=jest.fn(()=>({matches:true}));page=show();
+ expect(document.documentElement.dataset.motion).toBe('off');
+ act(()=>page.host.querySelector('[aria-label="Play moving pictures"]').click());
+ expect(document.documentElement.dataset.motion).toBe('on');
+ act(()=>page.root.unmount());window.matchMedia=matchMedia;global.Image=original;localStorage.clear();forgetMotion();
 });
 
 test('transparent R8 showroom image draws its full dimensions without legacy cropping or backdrop keying',async()=>{

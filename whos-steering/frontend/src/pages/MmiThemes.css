@@ -94,7 +94,8 @@
 .mmi-options { grid-area: options; }
 .mmi-screen { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; background: #000; }
 .mmi-pager { grid-area: pager; align-items: center; justify-content: space-between; margin: 0; text-align: center; }
-.mmi-pager button { flex: 0 0 48px; font-size: 16px; }
+.mmi-pager button:not(.motion-button) { flex: 0 0 48px; font-size: 16px; }
+.mmi-pager .motion-button { flex: none; min-height: 32px; margin-left: -4px; padding: 0; border-radius: 50%; }
 .mmi-pager strong { font-size: 19px; }
 .mmi-strip { grid-area: strip; position: relative; display: grid; grid-template-columns: repeat(9, 1fr); gap: 7px; }
 .mmi-strip button { padding: 2px; border: 1px solid #484848; border-radius: 3px; background: #1a1a1a; line-height: 0; cursor: pointer; }
@@ -138,11 +139,13 @@
 .mmi-car div { display: grid; place-items: center; aspect-ratio: 5 / 3; padding: clamp(8px, 2vw, 22px); background: radial-gradient(ellipse at 50% 45%, #574b38, #272624 52%, #131314 82%); }
 .mmi-car img { display: block; width: 100%; height: auto; }
 .mmi-car p { margin: 0; text-align: center; color: #eee; }
-.mmi-boot { max-width: 640px; margin: clamp(16px, 3vw, 28px) auto 0; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #000; }
+/* The small pause button sits on the picture's corner. */
+.mmi-boot { position: relative; max-width: 640px; margin: clamp(16px, 3vw, 28px) auto 0; border: 1px solid var(--edge); border-radius: 6px; overflow: hidden; background: #000; }
 .mmi-build .mmi-boot { width: 100%; max-width: none; margin: 0; }
 .mmi-purchase { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 clamp(20px, 3vw, 36px); align-items: start; }
 .mmi-purchase h2 { grid-column: 1 / -1; }
 .mmi-purchase .mmi-boot { margin: 0 0 22px; }
+.mmi-boot .motion-button { position: absolute; top: 10px; right: 10px; background: #000a; }
 .mmi-boot img { display: block; width: 100%; height: auto; aspect-ratio: 5 / 3; object-fit: contain; pointer-events: none; }
 .mmi-boot figcaption { padding: 12px 16px; text-align: center; border-top: 1px solid #39352c; background: #171717; color: #ccc; }
 .mmi-boot figcaption strong, .mmi-boot figcaption span { display: block; }

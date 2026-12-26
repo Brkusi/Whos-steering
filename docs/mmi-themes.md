@@ -56,7 +56,8 @@ Admin, Theme downloads lists what is missing: refund rule, MMI software, the res
 - This repository is public. No theme files, order zips, keys or VINs belong in it.
 - The VIN is kept only with the order. It is not in the cart, web addresses, logs, file names, emails or payment data. Customers see its last 4 characters.
 - Say "locked to your VIN". Do not promise that the files cannot be copied.
-- The start-up animations in `public/mmi-themes/boot/<car>/<color>/<optics>.webp` are looping pictures, not videos, so no browser shows a pause button. They have the timing and pictures of the approved boot screens. Nothing on the site has a pause button (BRIAN, 2026-12-26). Visitors whose device asks for less motion see the car picture instead.
+- The start-up animations in `public/mmi-themes/boot/<car>/<color>/<optics>.webp` are looping pictures, not videos, so phones play them without a tap. They have the timing and pictures of the approved boot screens.
+- Everything that moves plays by itself. One small pause button (`MotionButton.jsx`, `lib/motion.js`) stops and starts all of it, as WCAG 2.2.2 asks. The choice is kept for the next visit. A device that asks for less motion starts paused. New moving parts must follow this switch.
 
 ## Switches
 

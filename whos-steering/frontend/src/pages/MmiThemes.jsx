@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
+import MotionButton from '../components/MotionButton';
 import ThemeSlider from '../components/ThemeSlider';
 import { checkedVin } from '../components/ThemeVinFields';
+import { useMotion } from '../lib/motion';
 import { useHashScroll } from '../lib/useHashScroll';
 import { CONFIRMED_IN_CAR, isTestSite, originalScreensReady } from '../lib/mmiThemeSettings';
 import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
@@ -33,15 +35,9 @@ const FEATURES = [
   [`Changed your car? New artwork later for ${themeMoney(THEME_OPTIONS.update.priceCents)}`, false],
 ];
 
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(true);
-  useEffect(() => setReduced(Boolean(window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)), []);
-  return reduced;
-}
-
 // One place for all 18 themes: a large screen, its settings beside it, and small pictures to choose from.
 function Gallery({ comparable }) {
-  const reducedMotion = useReducedMotion();
+  const motion = useMotion();
   const strip = useRef(null);
   const [index, setIndex] = useState(0);
   // The before and after view moves through the themes until the visitor chooses one.
@@ -53,7 +49,7 @@ function Gallery({ comparable }) {
   const comparing = comparable && compare;
   const show = next => setIndex((next + THEMES.length) % THEMES.length);
   const pick = next => { setPicked(true); show(next); };
-  const moving = screen === 'home' && car === 'black-a6' && !reducedMotion;
+  const moving = screen === 'home' && car === 'black-a6' && motion;
   useEffect(() => {
     // Keeps the chosen theme in view in the row on phones, without moving the page.
     const row = strip.current, item = row.children[index];
@@ -65,7 +61,7 @@ function Gallery({ comparable }) {
       <div className="mmi-stage">{comparing
         ? <ThemeSlider theme={theme} screen={screen} car={car} onNext={picked ? undefined : () => show(index + 1)} />
         : <img className="mmi-screen" src={moving ? themeLoop(theme) : themeImage(theme, screen, car)} alt={themeAlt(theme, screen, car)} width="800" height="480" />}</div>
-      <div className="mmi-pager"><button type="button" aria-label="Previous theme" onClick={() => pick(index - 1)}>←</button><strong aria-live={picked ? 'polite' : 'off'}>{theme.name} · {index + 1} / {THEMES.length}</strong><button type="button" aria-label="Next theme" onClick={() => pick(index + 1)}>→</button></div>
+      <div className="mmi-pager"><button type="button" aria-label="Previous theme" onClick={() => pick(index - 1)}>←</button><strong aria-live={picked ? 'polite' : 'off'}>{theme.name} · {index + 1} / {THEMES.length}</strong><MotionButton /><button type="button" aria-label="Next theme" onClick={() => pick(index + 1)}>→</button></div>
       <div className="mmi-strip" ref={strip} role="group" aria-label="Choose a theme">{THEMES.map((item, at) => <button type="button" key={item.id} title={item.name} aria-pressed={at === index} onClick={() => pick(at)}><img src={themeImage(item, screen, car)} alt={item.name} width="800" height="480" loading="lazy" /></button>)}</div>
       <div className="mmi-options">
         <p className="mmi-theme-text">{theme.text}</p>
@@ -173,13 +169,15 @@ function Packages({ tier, setTier }) {
   </section>;
 }
 
-// Plays by itself and in a loop. Visitors whose device asks for less motion see the car without the animation.
+// A looping picture, not a video: phones play it by themselves, also in a battery saving mode.
+// Paused, or on a device that asks for less motion, it shows the car without the animation.
 function BootScreen({ build, platinum }) {
+  const motion = useMotion();
   const chosen = Boolean(build.car && build.color);
   const shown = chosen ? build : { car: 'rs6-avant', color: 'Sepang Blue', optics: 'Black optics' };
   const name = `Audi ${themeCar(shown.car).label} · ${shown.color} · ${shown.optics}`;
   return <figure className="mmi-boot">
-    <picture key={bootImage(shown)}><source media="(prefers-reduced-motion: reduce)" srcSet={carImage(shown)} /><img src={bootImage(shown)} alt={`Start-up animation with an ${name}`} width="640" height="384" draggable="false" /></picture>
+    <img key={bootImage(shown)} src={motion ? bootImage(shown) : carImage(shown)} alt={`Start-up ${motion ? 'animation' : 'screen'} with an ${name}`} width="640" height="384" draggable="false" /><MotionButton />
     <figcaption><strong>{chosen ? 'Your start-up screen' : 'Start-up screen, example'}</strong>{name}{platinum && <span>Shown with our standard picture. Platinum uses your own car.</span>}</figcaption>
   </figure>;
 }
