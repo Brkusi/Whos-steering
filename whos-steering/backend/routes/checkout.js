@@ -38,9 +38,12 @@ const normalizePromoCode = (value) =>
 
 function getPromo(value) {
   const code = normalizePromoCode(value);
-  return code ? PROMO_CODES[code] || null : null;
+  return Object.hasOwn(PROMO_CODES, code) ? PROMO_CODES[code] : null;
 }
 
+
+const isMmiPromo = code => /^mmi(?:20|50)-[0-9a-f]{16}$/.test(code);
+const hashPromo = code => require('node:crypto').createHash('sha256').update(code).digest('hex');
 
 function validateRequiredColors(cfg) {
   if (cfg.productType === 'airbag-cover') return [];
@@ -113,11 +116,25 @@ function validateRequiredColors(cfg) {
 
 // POST /api/checkout/validate-promo
 // Promo rules live on the server so the browser cannot invent a discount.
-router.post('/validate-promo', (req, res) => {
+router.post('/validate-promo', async (req, res) => {
   const code = normalizePromoCode(req.body?.code);
 
   if (!code) {
     return res.json({ valid: false, error: 'Enter a promo code.' });
+  }
+
+  if (isMmiPromo(code)) {
+    try {
+      await require('../lib/theme-orders').initialize();
+      const { rows: [available] } = await pool.query(
+        'SELECT percent_off FROM mmi_promo_codes WHERE code_hash = $1 AND order_id IS NULL',
+        [hashPromo(code)]
+      );
+      if (!available) return res.json({ valid: false, error: 'That MMI promo code is unavailable.' });
+      return res.json({ valid: true, code, percentOff: available.percent_off, scope: 'mmi' });
+    } catch {
+      return res.status(503).json({ error: 'Could not validate the MMI promo code. Please try again.' });
+    }
   }
 
   const promo = getPromo(code);
@@ -276,15 +293,31 @@ router.post('/create-intent', async (req, res) => {
   const downloadsOnly = cartItems.every(item => themeCheckout?.lines.has(item) && !require('../lib/theme-orders').shipsCard(themeCheckout.lines.get(item)));
 
   const normalizedPromoCode = normalizePromoCode(promoCode);
-  const promo = getPromo(normalizedPromoCode);
+  let promo = getPromo(normalizedPromoCode);
+  const mmiPromo = isMmiPromo(normalizedPromoCode);
+  if (mmiPromo && !themeCheckout) {
+    return res.status(400).json({ error: 'This promo code requires an Audi MMI item.' });
+  }
 
-  if (normalizedPromoCode && !promo) {
+  if (normalizedPromoCode && !promo && !mmiPromo) {
     return res.status(400).json({ error: 'Promo code is invalid.' });
   }
 
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+
+    if (mmiPromo) {
+      const { rows: [available] } = await client.query(
+        'SELECT percent_off FROM mmi_promo_codes WHERE code_hash = $1 AND order_id IS NULL FOR UPDATE',
+        [hashPromo(normalizedPromoCode)]
+      );
+      if (!available) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'That MMI promo code is unavailable.' });
+      }
+      promo = { code: normalizedPromoCode, percentOff: available.percent_off };
+    }
 
     // Resolve customer ID from JWT if logged in
     let customerId = null;
@@ -409,10 +442,9 @@ router.post('/create-intent', async (req, res) => {
     }
 
     const subtotalCents = totalCents;
-    // Promo codes do not apply to the MMI packages.
     const themeCents = savedConfigs.reduce((sum, line) => sum + (line.themeLine ? line.amountCents : 0), 0);
     const discountCents = promo
-      ? Math.round((subtotalCents - themeCents) * (promo.percentOff / 100))
+      ? Math.round((mmiPromo ? themeCents : subtotalCents - themeCents) * (promo.percentOff / 100))
       : 0;
 
     totalCents = Math.max(0, subtotalCents - discountCents);
@@ -443,6 +475,10 @@ router.post('/create-intent', async (req, res) => {
       ]
     );
     const orderId = orderRows[0].id;
+    if (mmiPromo) {
+      await client.query('UPDATE mmi_promo_codes SET order_id = $1 WHERE code_hash = $2',
+        [orderId, hashPromo(normalizedPromoCode)]);
+    }
     if (/^[a-f0-9]{64}$/.test(req.body.salesSource || '')) {
       await client.query(`INSERT INTO sales_attributions(order_id,lead_id)
         SELECT $1,id FROM sales_leads WHERE id=$2 AND lower(email)=lower($3) AND expires_at>now() AND kind IN ('build','checkout')
@@ -481,7 +517,7 @@ router.post('/create-intent', async (req, res) => {
       metadata: {
         orderId,
         customerEmail: customer.email,
-        promoCode: promo?.code || '',
+        promoCode: mmiPromo ? 'mmi-single-use' : promo?.code || '',
         promoPercent: promo ? String(promo.percentOff) : '0',
         discountAmount: discountDollars,
       },
@@ -500,7 +536,7 @@ router.post('/create-intent', async (req, res) => {
       [
         orderId,
         promo
-          ? `Order created at checkout — promo ${promo.code} (${promo.percentOff}% off, -$${discountDollars})`
+          ? `Order created at checkout — promo ${mmiPromo ? 'MMI single-use' : promo.code} (${promo.percentOff}% off, -$${discountDollars})`
           : 'Order created at checkout',
       ]
     );

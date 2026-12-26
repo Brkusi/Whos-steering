@@ -221,8 +221,9 @@ export default function Checkout() {
     if (user?.email) setInfo(prev => ({ ...prev, email: user.email }));
   }, [user]);
 
+  const themeTotal = themeItems.reduce((sum, item) => sum + item.price, 0);
   const promoDiscount = appliedPromo
-    ? (total - themeItems.reduce((sum, item) => sum + item.price, 0)) * (appliedPromo.percentOff / 100)
+    ? (appliedPromo.scope === 'mmi' ? themeTotal : total - themeTotal) * (appliedPromo.percentOff / 100)
     : 0;
 
   const displayedTotal = Math.max(0, total - promoDiscount);
@@ -251,13 +252,21 @@ export default function Checkout() {
         return;
       }
 
+      if ((result.scope === 'mmi' && !hasThemes) || (result.scope !== 'mmi' && mmiOnly)) {
+        setAppliedPromo(null);
+        setPromoMessage(result.scope === 'mmi' ? 'This promo code requires an Audi MMI item.' : 'Enter an Audi MMI promo code.');
+        return;
+      }
       setAppliedPromo({
         code: result.code,
+        scope: result.scope,
         percentOff: Number(result.percentOff) || 0,
         label: result.label || '',
       });
       setPromoInput(result.code);
-      setPromoMessage(`${result.code.toUpperCase()} applied — ${result.percentOff}% off.`);
+      setPromoMessage(result.scope === 'mmi'
+        ? `${result.percentOff}% off MMI items. This single-use code is reserved when your payment starts.`
+        : `${result.code.toUpperCase()} applied — ${result.percentOff}% off.`);
     } catch (err) {
       setAppliedPromo(null);
       setPromoMessage(err.message || 'Unable to validate promo code.');
@@ -444,7 +453,7 @@ export default function Checkout() {
           </div>
 
           {/* Promo code */}
-          {mmiOnly ? <p style={{ fontSize: 14, color: 'var(--t)', marginBottom: 16 }}>Promo codes do not apply to MMI packages.</p> : <div style={{
+          <div style={{
             padding: '14px 0 16px',
             borderBottom: '1px solid var(--b)',
             marginBottom: 16,
@@ -462,7 +471,7 @@ export default function Checkout() {
             <div style={{ display: 'flex', gap: 7 }}>
               <input
                 className="fi"
-                aria-label="Promo code" aria-label="Promo code" value={promoInput}
+                aria-label="Promo code" value={promoInput}
                 disabled={step === 2}
                 placeholder="Enter promo code"
                 onChange={(e) => {
@@ -514,7 +523,7 @@ export default function Checkout() {
                 {promoMessage}
               </div>
             )}
-          </div>}
+          </div>
 
           <div style={{ borderTop: '1px solid var(--b)', paddingTop: 16 }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>

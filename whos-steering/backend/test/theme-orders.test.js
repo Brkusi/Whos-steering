@@ -454,7 +454,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await sales(true);
   });
 
-  await t.test('Platinum sends photos after payment, Gold can upgrade, promo codes do not apply', async () => {
+  await t.test('Platinum sends photos after payment, Gold can upgrade, general promo codes exclude MMI', async () => {
     const { photos: SLOTS } = require('../../frontend/src/lib/mmiThemeOptions.json');
     const find = async id => (await mine()).find(row => row.id === id);
     const sendPhotos = async id => {
@@ -607,6 +607,29 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await call('POST', `/api/orders/${item.orderId}/cancel`, buyer)).status, 200);
     assert.equal(refunds, 1);
     assert.equal((await act(item.id, 'start')).status, 409);
+  });
+
+  await t.test('MMI code discounts only MMI and can start only one payment', async () => {
+    const code = 'mmi50-0123456789abcdef';
+    const hash = require('node:crypto').createHash('sha256').update(code).digest('hex');
+    await pool.query('INSERT INTO mmi_promo_codes (code_hash, percent_off) VALUES ($1, 50)', [hash]);
+    const kit = { name: 'Kit', price: 1, quantity: 1, config: { productType: 'ambient-lighting', lightingVariant: '6-in-1' } };
+    const plain = await checkout(null, [kit]);
+    assert.equal(plain.status, 200);
+    assert.equal((await checkout(null, [kit], { promoCode: code })).status, 400);
+    const preview = await call('POST', '/api/checkout/validate-promo', buyer, { code: code.toUpperCase() });
+    assert.equal(preview.body.scope, 'mmi');
+    assert.equal(preview.body.percentOff, 50);
+    const attempts = await Promise.all([
+      checkout(buyer, [kit, line()], { promoCode: code }),
+      checkout(buyer, [kit, line()], { promoCode: code }),
+    ]);
+    assert.deepEqual(attempts.map(result => result.status).sort(), [200, 409]);
+    const { body: order } = attempts.find(result => result.status === 200);
+    assert.equal(order.discount, '40.00');
+    assert.equal(Number(order.amount), Number(plain.body.amount) + 39.99);
+    assert.equal([...intents.values()].at(-1).metadata.promoCode, 'mmi-single-use');
+    assert.equal((await call('POST', '/api/checkout/validate-promo', buyer, { code })).body.valid, false);
   });
 
   await t.test('other products still check out as a guest', async () => {

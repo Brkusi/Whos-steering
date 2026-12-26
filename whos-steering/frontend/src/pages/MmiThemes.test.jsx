@@ -130,7 +130,7 @@ test('checkout asks for an account, then for the VIN, and never stores the VIN',
   expect(host.querySelector('#checkout-address1')).toBeNull();
   expect(host.querySelector('#checkout-email').readOnly).toBe(true);
   expect(host.textContent).toContain('$79.99');
-  expect(host.textContent).toContain('Promo codes do not apply');
+  expect(host.querySelector('input[aria-label="Promo code"]')).not.toBeNull();
 
   type(host.querySelector('#checkout-name'), 'Test Driver');
   const pay = [...host.querySelectorAll('button')].find(item => item.textContent.startsWith('Continue to payment'));
