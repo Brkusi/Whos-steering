@@ -1,29 +1,28 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiFetch } from '../lib/api';
 import { putFile } from '../lib/putFile';
+import { THEME_OPTIONS, themeMoney } from '../lib/mmiThemes';
 import ThemeVinFields, { EMPTY_VIN, vinProblem } from './ThemeVinFields';
 import './ThemeOrders.css';
 
+const { tiers, upgrade, update, sdCard, restoreCard } = THEME_OPTIONS;
 const MAX_BYTES = 100 * 1024 * 1024;
 const STATES = { queued: 'Paid, waiting for the file', preparing: 'Being prepared', vin_problem: 'VIN problem, waiting for the customer', ready: 'Ready to download', refunded: 'Refunded' };
 const post = (path, body = {}) => apiFetch(`/api/theme-orders/admin/${path}`, { method: 'POST', body: JSON.stringify(body) });
 
 function ThemeSettings() {
   const [settings, setSettings] = useState(null);
-  const [price, setPrice] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
-  const show = view => { setSettings(view); setPrice(view.priceCents ? (view.priceCents / 100).toFixed(2) : ''); };
-  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(show, problem => setMessage(problem.message)); }, []);
+  useEffect(() => { apiFetch('/api/theme-orders/admin/settings').then(setSettings, problem => setMessage(problem.message)); }, []);
   if (!settings) return <div className="theme-admin-box"><h2>Sales settings</h2><p role="status">{message || 'Loading…'}</p></div>;
   const text = (key, label, hint) => <><label htmlFor={`theme-${key}`}>{label}</label><textarea className="fi" id={`theme-${key}`} rows={3} maxLength={1500} placeholder={hint} value={settings[key] || ''} onChange={event => setSettings({ ...settings, [key]: event.target.value })} /></>;
   async function save(salesOpen) {
-    if (price && !/^\d+(\.\d{1,2})?$/.test(price.trim())) { setMessage('Enter the price like 199 or 199.99.'); return; }
     setBusy(true);
     setMessage('');
     try {
       const { refundText, softwareText, restoreText } = settings;
-      show(await apiFetch('/api/theme-orders/admin/settings', { method: 'PUT', body: JSON.stringify({ salesOpen, priceCents: price ? Math.round(Number(price) * 100) : null, refundText, softwareText, restoreText }) }));
+      setSettings(await apiFetch('/api/theme-orders/admin/settings', { method: 'PUT', body: JSON.stringify({ salesOpen, refundText, softwareText, restoreText }) }));
       setMessage(salesOpen ? 'Saved. Customers can order now.' : 'Saved. Customers cannot order.');
     } catch (problem) { setMessage(problem.message); } finally { setBusy(false); }
   }
@@ -31,7 +30,7 @@ function ThemeSettings() {
     <h2>{settings.salesOpen ? 'Sales are open' : 'Sales are closed'}</h2>
     {settings.testPayments && <p className="theme-admin-alert">Stripe is in test mode, so no real money is collected.</p>}
     <ul className="theme-ready">{settings.readiness.map(item => <li key={item.label} className={item.ready ? 'yes' : 'no'}>{item.ready ? 'Ready' : 'Missing'}: {item.label}</li>)}</ul>
-    <label htmlFor="theme-price">Price in US dollars, the same for every car</label><input className="fi" id="theme-price" style={{ maxWidth: 180 }} inputMode="decimal" value={price} onChange={event => setPrice(event.target.value)} />
+    <p>Prices: Gold {themeMoney(tiers.gold.priceCents)}, Platinum {themeMoney(tiers.platinum.priceCents)}, Platinum upgrade {themeMoney(upgrade.priceCents)}, card update {themeMoney(update.priceCents)}, SD card {themeMoney(sdCard.priceCents)}, restore card {themeMoney(restoreCard.priceCents)}.</p>
     {text('refundText', 'Refund rule, shown before payment', 'When can a customer get the money back?')}
     {text('softwareText', 'MMI software it needs, shown before payment', 'Which MMI software versions does it work with?')}
     {text('restoreText', 'How to go back to the original look, shown in the questions', 'What does the customer have to do?')}
@@ -51,6 +50,7 @@ function ThemeAdminOrder({ order, onChanged }) {
   const [vin, setVin] = useState(EMPTY_VIN);
   const [vinError, setVinError] = useState('');
   const [photos, setPhotos] = useState(null);
+  const [reason, setReason] = useState('');
   const refunded = order.state === 'refunded';
   const request = order.vinChanges.find(change => change.status === 'requested');
   async function run(work, done) {
@@ -90,17 +90,21 @@ function ThemeAdminOrder({ order, onChanged }) {
     if (await run(() => post(`${order.id}/vin`, vin), 'VIN changed. Make a new zip with this VIN.')) { setEditing(false); setVin(EMPTY_VIN); }
   }
   return <article className="theme-admin-order">
-    <h3>{order.update ? 'Card update' : 'Order'} {order.orderNumber}: {order.detail}</h3>
+    <h3>{order.tier === 'platinum' ? 'Platinum' : 'Gold'} order {order.orderNumber}: {order.detail}</h3>
     <p>{STATES[order.state] || order.state}{order.downloadsStopped && ', downloads stopped'}. Shop order {order.shopOrder}, {new Date(order.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}, {order.email}</p>
     <p><span className="theme-admin-vin">{order.vin}</span></p>
     {order.vinWarning && <p>The check digit of this VIN does not match. That can be normal for cars from outside North America.</p>}
-    {order.update ? <div className="theme-admin-alert"><strong>Paid update of {order.update.orderNumber || 'an earlier card'}</strong>
-      <p>{order.update.note ? `The customer changed: ${order.update.note}` : 'The customer left no note.'}</p>
-      <p>Make the theme pictures from the six new photos first, then pack the zip with this order number and VIN.</p>
+    <p>MMI software: {order.mmiVersion || 'not given'}</p>
+    {(order.sdCard || order.restoreCard) && <div className="theme-admin-alert"><strong>Ship: {[order.sdCard && 'prebuilt SD card', order.restoreCard && 'restore card'].filter(Boolean).join(' and ')}</strong><p>The address and tracking are under Orders, shop order {order.shopOrder}. Set it to shipped there.</p></div>}
+    {order.tier === 'gold' ? <p>Theme zip to pack: {order.carZip}</p> : order.hasPhotos ? <div className="theme-admin-alert"><strong>{order.updates ? `New artwork for the owner of ${order.updates}` : 'Artwork from the customer’s photos'}</strong>
+      <p>{order.note ? `The customer wrote: ${order.note}` : 'The customer left no note.'}</p>
+      <p>Make the theme pictures from the six photos first, then pack the zip with this order number and VIN.</p>
       {photos ? <><ul className="theme-admin-links">{photos.map(photo => <li key={photo.label}><a href={photo.url}>{photo.label}</a></li>)}</ul><p>The links work for 10 minutes.</p></>
-        : <button className="btn-outline" disabled={busy} onClick={() => run(async () => setPhotos(await apiFetch(`/api/theme-orders/admin/${order.id}/photos`)))}>Get the photos</button>}</div>
-      : <p>Theme zip to pack: {order.carZip}</p>}
-    {order.platinum && <p className="theme-platinum">Platinum member</p>}
+        : <button className="btn-outline" disabled={busy} onClick={() => run(async () => setPhotos(await apiFetch(`/api/theme-orders/admin/${order.id}/photos`)))}>Get the photos</button>}
+      {!refunded && order.state !== 'ready' && <form onSubmit={event => { event.preventDefault(); run(() => post(`${order.id}/photos-again`, { reason }), 'The customer gets an email and can replace the photo.').then(done => { if (done) { setReason(''); setPhotos(null); } }); }}>
+        <label htmlFor={`photos-again-${order.id}`}>Need a better photo? Write which one and why.</label><input className="fi" id={`photos-again-${order.id}`} required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /><button className="btn-outline" style={{ marginTop: 8 }} disabled={busy}>Ask the customer</button></form>}</div>
+      : <div className="theme-admin-alert"><strong>Waiting for the customer’s six photos</strong><p>{order.photoRequest ? `You asked for: ${order.photoRequest}` : 'They got an email about it.'}</p></div>}
+    {order.platinum && <p className="theme-platinum">You made this customer a platinum member</p>}
     {order.downloads > 0 && <p>Downloaded {order.downloads} {order.downloads === 1 ? 'time' : 'times'}, last on {new Date(order.lastDownload).toLocaleString('en-US')}</p>}
     {request && !refunded && <div className="theme-admin-alert"><strong>The customer asks for another VIN</strong><p><span className="theme-admin-vin">{request.newVin}</span></p><div className="theme-orders-actions">
       <button className="btn" disabled={busy} onClick={() => run(() => post(`${order.id}/vin-decision`, { changeId: request.id, approve: true }), 'VIN changed. Make the zip with the new VIN.')}>Use the new VIN</button>
@@ -114,7 +118,7 @@ function ThemeAdminOrder({ order, onChanged }) {
       <button className="btn-outline" onClick={() => setEditing(!editing)}>Change the VIN</button>
       <button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/stop-downloads`, { stopped: !order.downloadsStopped }))}>{order.downloadsStopped ? 'Allow downloads' : 'Stop downloads'}</button>
     </div>}
-    <div className="theme-orders-actions"><button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/platinum`, { platinum: !order.platinum }), order.platinum ? 'No longer a platinum member.' : 'Platinum member. The card update now shows in their account once a card is ready.')}>{order.platinum ? 'Remove platinum' : 'Make platinum member'}</button></div>
+    {order.tier === 'gold' && <div className="theme-orders-actions"><button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/platinum`, { platinum: !order.platinum }), order.platinum ? 'No longer a platinum member.' : 'Platinum member. They can buy the card update without the Platinum upgrade.')}>{order.platinum ? 'Remove platinum' : 'Make platinum member'}</button></div>}
     {progress !== null && <p>{progress < 1 ? <><progress max="1" value={progress} aria-label="Upload progress" /> {Math.round(progress * 100)}%</> : 'Checking the zip…'}</p>}
     {editing && <form onSubmit={saveVin}><ThemeVinFields value={vin} onChange={setVin} error={vinError} /><div className="theme-orders-actions"><button className="btn" disabled={busy}>Save the new VIN</button></div></form>}
     {message && <p role="status">{message}</p>}

@@ -1,5 +1,7 @@
 import NewsletterPopup from '../components/NewsletterPopup';
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import MmiHomeFeature, { MmiShowroomLink, mmiPopupSeen } from '../components/MmiHomeFeature';
 import './Home.css';
 import FeaturedWheels from '../components/FeaturedWheels';
 
@@ -27,10 +29,10 @@ const BRAND_CARDS = [
 ];
 
 export default function Home() {
-
+  const [newsletter] = useState(mmiPopupSeen);
   return (
-    <main className="ws-home"><NewsletterPopup/>
-      <RevolvingShowroom />
+    <main className="ws-home">{newsletter ? <NewsletterPopup /> : <MmiHomeFeature />}
+      <RevolvingShowroom bannerAccessory={<MmiShowroomLink />} />
       <section className="ws-brand-strip" aria-label="Shop by vehicle brand">
         {BRAND_CARDS.map((brand) => (
           <Link key={brand.id} className="ws-brand-card" to={brand.path}>

@@ -3,15 +3,18 @@ const path = require('node:path');
 const jwt = require('jsonwebtoken');
 const pool = require('../db/pool');
 const { mailReady, sendEmail } = require('./mail');
-const { SITE, emailHeading, emailButton, emailOrderNumber } = require('./email-theme');
+const { SITE, escapeHtml, emailHeading, emailButton, emailOrderNumber } = require('./email-theme');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
-
+const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
+const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
 
 const PAID_STATUSES = ['paid', 'in_build', 'quality_check', 'shipped', 'delivered'];
 const reject = (status, message) => Object.assign(new Error(message), { status });
-const isThemeItem = item => [options.productType, options.update.productType].includes(item?.config?.productType);
+const isThemeItem = item => isThemeType(item?.config?.productType);
+// The software versions and head units the package cannot run on.
+const UNSUPPORTED = /MHI2|MIB2|1511_R|1512_R|MJAN|CLUSTER|SPEEDO/i;
 const carLabel = id => {
   const car = options.cars.find(option => option.id === id);
   return `Audi ${car.label} ${car.years}`;
@@ -21,7 +24,7 @@ const themeDetail = line => `${carLabel(line.car)} · ${line.color} · ${line.op
 let initialization;
 function initialize() {
   initialization ||= (async () => {
-    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql']
+    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql', '20261226_theme_packages.sql']
       .map(name => fs.readFile(path.join(__dirname, '../db/migrations', name), 'utf8')));
     await transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(8391207)');
@@ -78,6 +81,11 @@ async function prepareCheckout(authorization, cartItems) {
 
   const lines = new Map();
   for (const item of cartItems.filter(isThemeItem)) {
+    const product = themeProduct(item.config);
+    if (!product) throw reject(400, 'Choose Gold or Platinum again.');
+    if (Math.round(Number(item.price) * 100) !== product.priceCents) {
+      throw reject(409, 'The price changed. Remove the MMI package from your cart and add it again.');
+    }
     if (updates.isUpdateItem(item)) {
       const line = await transaction(client => updates.checkoutLine(client, item, customer.id));
       if ([...lines.values()].some(other => other.updatesId === line.updatesId)) throw reject(400, 'Add one update for each card.');
@@ -89,20 +97,30 @@ async function prepareCheckout(authorization, cartItems) {
       throw reject(400, 'Choose your car, color and trim again.');
     }
     if ((item.quantity ?? 1) !== 1) throw reject(400, 'Add one theme package for each car.');
-    if (Math.round(Number(item.price) * 100) !== settings.price_cents) {
-      throw reject(409, 'The price of the theme package changed. Remove it from your cart and add it again.');
-    }
-    lines.set(item, { car, color, optics, vin: readVin(item), name: options.name, priceCents: settings.price_cents });
+    const mmiVersion = sanitizeText(item.config.mmiVersion, 60);
+    if (!mmiVersion || item.config.factorySoftware !== true) throw reject(400, 'Choose your MMI software version again and confirm that it is the factory software.');
+    if (UNSUPPORTED.test(mmiVersion)) throw reject(400, 'This MMI software is not supported.');
+    lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, mmiVersion, vin: readVin(item) });
   }
   return { email: customer.email, lines };
+}
+
+const shipsCard = line => line.sdCard || line.restoreCard;
+
+// Cards ship within the contiguous United States only.
+function checkCardAddress(lines, address) {
+  if (![...lines.values()].some(shipsCard)) return;
+  if (!['name', 'address1', 'city', 'state', 'zip'].every(key => String(address?.[key] || '').trim())) throw reject(400, 'Enter the shipping address for your card.');
+  const outside = /^(AK|HI|PR|GU|VI|AS|MP|AA|AE|AP|alaska|hawaii|puerto rico|guam|(u\.?s\.? )?virgin islands|american samoa|northern mariana islands)$/i;
+  if (address.country !== 'US' || outside.test(address.state.trim())) throw reject(400, 'We ship cards within the contiguous United States only. Choose the download without a card instead.');
 }
 
 async function saveLines(client, orderId, lines) {
   const { rows: [{ number }] } = await client.query("SELECT nextval('theme_order_number_seq') AS number");
   for (const [index, line] of lines.entries()) {
     await client.query(
-      `INSERT INTO theme_orders(order_id,order_item_id,order_number,car,color,optics,vin,updates_id,update_note,update_photos) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
-      [orderId, line.orderItemId, `WS-${number}-${index + 1}`, line.car, line.color, line.optics, line.vin, line.updatesId || null, line.updateNote || null, line.updatePhotos || null]
+      `INSERT INTO theme_orders(order_id,order_item_id,order_number,car,color,optics,vin,updates_id,update_note,update_photos,tier,sd_card,restore_card,mmi_version) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)`,
+      [orderId, line.orderItemId, `WS-${number}-${index + 1}`, line.car, line.color, line.optics, line.vin, line.updatesId || null, line.updateNote || null, line.updatePhotos || null, line.tier, line.sdCard, line.restoreCard, line.mmiVersion]
     );
   }
 }
@@ -172,13 +190,15 @@ async function workStarted(client, orderId) {
 
 function customerEmail(kind, row) {
   const [subject, body, button] = {
+    photos: ['We need a better photo of your car', `Please log in and replace the photo. ${escapeHtml(row.photo_request || '')}`, 'Replace the photo'],
     paid: ['We are preparing your theme files', `We are preparing your files. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. We will email you when they are ready to download.`, 'View your order'],
+    ...(row.tier === 'platinum' && !row.update_photos && { paid: ['Send us the photos of your car', 'Thank you for your Platinum order. Please log in and send us six photos of your car. We make your artwork from them within 12 to 24 business hours after they arrive.', 'Send your photos'] }),
     ready: ['Your theme files are ready', `Your files are ready to download from your account. They are locked to the car with the VIN ending ${row.vin.slice(-4)}.`, 'Go to your account'],
     vin_problem: ['Please check your VIN', `There is a problem with the VIN on your order. It ends in ${row.vin.slice(-4)}. Please log in and check it, so we can prepare your files.`, 'Check your VIN'],
   }[kind];
   return {
     subject,
-    html: `${emailHeading(subject)}<p>${emailOrderNumber(row.order_number)}</p><p>${themeDetail(row)}</p><p>${body}</p>${emailButton(button, `${SITE}/account`)}`,
+    html: `${emailHeading(subject)}<p>${emailOrderNumber(row.order_number)}</p><p>${themeDetail(row)}</p><p>${body}</p>${emailButton(button, `${SITE}/account`)}<p>Contact service@whossteering.com for support.</p>`,
   };
 }
 
@@ -224,6 +244,6 @@ function start() {
 }
 
 module.exports = {
-  PAID_STATUSES, reject, isThemeItem, carLabel, themeDetail, initialize, transaction, getSettings, readVin, prepareCheckout, saveLines,
+  PAID_STATUSES, reject, isThemeItem, carLabel, themeDetail, initialize, transaction, getSettings, readVin, prepareCheckout, shipsCard, checkCardAddress, saveLines,
   publicState, canCorrectVin, lockLine, requirePaid, setOrderStatus, startPreparing, changeVin, queueEmail, workStarted, customerEmail, deliverNext, start,
 };

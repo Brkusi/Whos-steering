@@ -10,8 +10,8 @@ import { THEME_OPTIONS } from '../lib/mmiThemes';
 jest.mock('../lib/api', () => ({ apiFetch: jest.fn(), authToken: () => global.sessionStorage.getItem('ws_token'), warmAccountService: jest.fn() }));
 jest.mock('@stripe/stripe-js', () => ({ loadStripe: jest.fn() }));
 
-const ALL = THEME_OPTIONS.update.photos.map(photo => photo.id);
-const ORDER = { id: 'card-1', orderNumber: 'WS-1-1', detail: 'A6, Mythos Black', car: 'a6', vinLast4: '0001', state: 'ready', update: { note: '', photos: ALL, refundText: 'Test refund rule' } };
+const ALL = THEME_OPTIONS.photos.map(photo => photo.id);
+const ORDER = { id: 'card-1', orderNumber: 'WS-1-1', detail: 'A6, Mythos Black', car: 'a6', vinLast4: '0001', state: 'ready', tier: 'platinum', orderStatus: 'delivered', update: { productType: 'mmi-theme-update', note: '', photos: ALL, refundText: 'Test refund rule' } };
 let root, host, orders;
 
 beforeEach(() => {
@@ -70,4 +70,20 @@ test('checkout of an update asks for no VIN and no shipping address, and fixes a
   expect(host.querySelector('#checkout-address1')).toBeNull();
   expect(host.textContent).toContain('$19.99');
   expect(apiFetch).not.toHaveBeenCalledWith('/api/theme-orders/offer');
+});
+
+test('Gold owners see the upgrade, and a new Platinum order asks for its photos without another payment', async () => {
+  orders = [{ ...ORDER, tier: 'gold', update: { ...ORDER.update, productType: 'mmi-theme-upgrade' } }];
+  await mount(<ThemeDownloads />);
+  await click(button('Upgrade to Platinum, $59.99'));
+  act(() => host.querySelectorAll('.theme-card-choices input')[1].click());
+  expect(button('Continue to payment, $84.98')).toBeDefined();
+  act(() => root.unmount());
+  root = createRoot(host);
+  orders = [{ ...ORDER, state: 'preparing', needsPhotos: true, photoRequest: 'The wheel is blurry', update: { ...ORDER.update, productType: null } }];
+  await mount(<ThemeDownloads />);
+  expect(host.textContent).toContain('The wheel is blurry');
+  expect(button('Continue to payment')).toBeUndefined();
+  await click(button('Send my photos'));
+  expect(host.textContent).toContain('We got your photos');
 });

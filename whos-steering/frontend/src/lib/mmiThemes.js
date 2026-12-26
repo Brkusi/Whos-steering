@@ -1,6 +1,8 @@
 import options from './mmiThemeOptions.json';
+import { isThemeType } from './mmiThemePrice';
 
 export const THEME_OPTIONS = options;
+export const SUPPORT_EMAIL = 'service@whossteering.com';
 export const THEMES_PATH = '/products/audi-mmi-3g-themes';
 export const INSTALL_PATH = '/products/audi-mmi-3g-themes/install';
 export const THEMES_WAITLIST = 'audi-mmi-themes';
@@ -42,8 +44,12 @@ export const themeImage = (theme, screen = 'home', car = 'black-a6') => `/mmi-th
 export const themeLoop = theme => `/mmi-themes/loops/${theme.id}.webp`;
 export const themeAlt = (theme, screen, car) => `${theme.name} theme, ${SCREENS[screen]} screen, ${EXAMPLE_CARS.find(item => item.id === car).name}`;
 
-export const isUpdateItem = item => item.config?.productType === options.update.productType;
-export const isThemeItem = item => item.config?.productType === options.productType || isUpdateItem(item);
+export const isThemeItem = item => isThemeType(item.config?.productType);
+// Updates and upgrades use the car and VIN of an earlier order.
+export const isUpdateItem = item => isThemeItem(item) && item.config.productType !== options.productType;
+const THEME_NAMES = [...Object.values(options.tiers), options.upgrade, options.update].map(product => product.name);
+export const isThemeName = name => THEME_NAMES.some(themeName => name?.startsWith(themeName));
+export const carImage = ({ car, color, optics }) => `/mmi-themes/cars/${car}/${color.toLowerCase().replace(' metallic', '').replace(/ /g, '-')}/${optics.toLowerCase().replace(' ', '-')}.webp`;
 export const themeCar = id => options.cars.find(car => car.id === id);
 export const themeMoney = cents => `$${(cents / 100).toFixed(2)}`;
 export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.years})`;

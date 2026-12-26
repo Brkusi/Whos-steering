@@ -1,6 +1,5 @@
 {
   "productType": "mmi-theme",
-  "name": "Audi 3G MMI Theme Package",
   "cars": [
     { "id": "a6", "label": "A6", "years": "2012–2015", "chassis": "C7", "restart": "press" },
     { "id": "a6-avant", "label": "A6 Avant", "years": "2012–2015", "chassis": "C7", "restart": "press" },
@@ -18,17 +17,20 @@
   ],
   "colors": ["Daytona Gray", "Floret Silver", "Glacier White", "Glacier White Metallic", "Goodwood Green", "Misano Red", "Moonlight Blue", "Moonlight Blue Graphite", "Mythos Black", "Nardo Gray", "Sepang Blue"],
   "optics": ["Black optics", "Aluminium optics"],
-  "update": {
-    "productType": "mmi-theme-update",
-    "name": "MMI Card Update",
-    "priceCents": 1999,
-    "photos": [
-      { "id": "side", "label": "Side", "help": "The driver's side, straight on." },
-      { "id": "front-corner", "label": "Front corner", "help": "From the driver's side, hood closed." },
-      { "id": "front", "label": "Straight front", "help": "Hood closed." },
-      { "id": "front-hood-open", "label": "Straight front, hood open", "help": "From the same spot as the photo before." },
-      { "id": "front-corner-hood-open", "label": "Front corner, hood open", "help": "From the driver's side." },
-      { "id": "front-wheel", "label": "Front wheel", "help": "A close-up, straight on." }
-    ]
-  }
+  "tiers": {
+    "gold": { "name": "Audi MMI 3G+ Gold", "priceCents": 6999 },
+    "platinum": { "name": "Audi MMI 3G+ Platinum", "priceCents": 10999 }
+  },
+  "upgrade": { "productType": "mmi-theme-upgrade", "name": "Audi MMI Platinum Upgrade", "priceCents": 5999 },
+  "update": { "productType": "mmi-theme-update", "name": "MMI Card Update", "priceCents": 1999 },
+  "sdCard": { "name": "SD card", "priceCents": 3499 },
+  "restoreCard": { "name": "restore card", "priceCents": 2499 },
+  "photos": [
+    { "id": "side", "label": "Driver’s side", "help": "Stand opposite the middle of the driver’s side, about 30 feet away at 2× zoom, with the phone level at door-handle height. The nose points left and both wheels are sharp." },
+    { "id": "front-corner", "label": "Front corner", "help": "Stand diagonally ahead of the driver’s side headlight, about 25 feet away at 2× zoom, with the phone at hood height. Show the whole grille, both headlights and the full side." },
+    { "id": "front", "label": "Straight front, hood closed", "help": "Stand centered on the badge, about 20 feet away at 3× zoom, with the phone just above hood height. Both mirrors are equally far from the edges." },
+    { "id": "front-hood-open", "label": "Straight front, hood open", "help": "Same spot as the hood-closed photo. Open the hood fully and keep the whole hood and the evenly lit engine bay in the picture." },
+    { "id": "front-corner-hood-open", "label": "Front corner, hood open", "help": "Go back to the front corner position and open the hood fully. Show the full hood, the engine bay and the whole driver’s side." },
+    { "id": "front-wheel", "label": "Front wheel", "help": "Crouch until the camera is level with the center cap, about 8 feet away at 3× zoom. Include the whole tire, so the wheel looks round." }
+  ]
 }

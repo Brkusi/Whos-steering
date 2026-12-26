@@ -118,7 +118,7 @@ export function WheelArt({wheel}) {
   },[wheel]);
   return failed ? <span className="orbit-art-error">Preview unavailable</span> : <canvas ref={canvas} className="orbit-art" role="img" aria-label={`${wheelName(wheel)} steering wheel, isolated on a transparent background`} />;
 }
-export default function RevolvingShowroom() {
+export default function RevolvingShowroom({ bannerAccessory } = {}) {
   const [selected,setSelected]=useState(null);
   const [paused,setPaused]=useState(false);
   const back=useRef(null),triggers=useRef([]),last=useRef(null),belt=useRef(null),scrubber=useRef(null),gesture=useRef(null),suppressClick=useRef(false);
@@ -179,6 +179,7 @@ export default function RevolvingShowroom() {
     <div className="orbit-banner"><div className="christmas-lights" aria-hidden="true">
       {Array.from({length:22},(_,index)=><span key={index}/>)}
     </div><img className="orbit-banner-background" src={workshop} alt="" aria-hidden="true" fetchpriority="high"/><div className="orbit-heading"><div><p className="orbit-eyebrow">THE DRIVER’S COLLECTION / {SHOWROOM_WHEELS.length} WAYS TO MAKE IT YOURS</p><h1 id="orbit-title">YOUR NEXT WHEEL.<br/><em>IN THE SPOTLIGHT.</em></h1></div><div className="orbit-intro"><p>Every brand. Every style. One moving collection.<br/>Choose a wheel. Make every detail yours.</p><div className="orbit-heading-actions"><Link className="orbit-heading-build" to="/build">BUILD A WHEEL / AIRBAG COVER <DirectionalArrow/></Link><Link className="orbit-heading-premade" to="/catalog">EXPLORE PRE-MADE WHEELS <DirectionalArrow/></Link><Link className="orbit-heading-upgrades" to={LIGHTS_CLUSTERS_CATALOG}>Digital Clusters &amp; Lighting <DirectionalArrow/></Link></div><ul className="orbit-heading-proof"><li>14 configurable styles</li><li>6-month warranty</li><li>Worldwide shipping</li></ul></div></div>
+      {bannerAccessory}
     </div>
     <div className={`orbit-stage${selected?' has-selection':''}`}>
       <div className="orbit-ceiling" aria-hidden="true"/><div className="orbit-center-glow" aria-hidden="true"/>

@@ -2,7 +2,7 @@ const router = require('express').Router();
 const pool   = require('../db/pool');
 const { safeHttpUrl } = require('../lib/security');
 
-const isThemeItem = item => ['mmi-theme', 'mmi-theme-update'].includes(item.config?.productType);
+const isThemeItem = item => ['mmi-theme', 'mmi-theme-upgrade', 'mmi-theme-update'].includes(item.config?.productType);
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
 
 const PROMO_CODES = Object.freeze({
@@ -266,13 +266,14 @@ router.post('/create-intent', async (req, res) => {
   if (cartItems.some(isThemeItem)) {
     try {
       themeCheckout = await require('../lib/theme-orders').prepareCheckout(req.headers.authorization, cartItems);
+      require('../lib/theme-orders').checkCardAddress(themeCheckout.lines, shippingAddress);
       customer.email = themeCheckout.email;
     } catch (error) {
       if (!error.status) console.error('Theme checkout failed:', error.message);
       return res.status(error.status || 500).json({ error: error.status ? error.message : 'Checkout failed. Please try again.' });
     }
   }
-  const downloadsOnly = cartItems.every(isThemeItem);
+  const downloadsOnly = cartItems.every(item => themeCheckout?.lines.has(item) && !require('../lib/theme-orders').shipsCard(themeCheckout.lines.get(item)));
 
   const normalizedPromoCode = normalizePromoCode(promoCode);
   const promo = getPromo(normalizedPromoCode);
@@ -408,8 +409,10 @@ router.post('/create-intent', async (req, res) => {
     }
 
     const subtotalCents = totalCents;
+    // Promo codes do not apply to the MMI packages.
+    const themeCents = savedConfigs.reduce((sum, line) => sum + (line.themeLine ? line.amountCents : 0), 0);
     const discountCents = promo
-      ? Math.round(subtotalCents * (promo.percentOff / 100))
+      ? Math.round((subtotalCents - themeCents) * (promo.percentOff / 100))
       : 0;
 
     totalCents = Math.max(0, subtotalCents - discountCents);

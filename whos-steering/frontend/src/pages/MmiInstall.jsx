@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { THEMES_PATH, THEME_OPTIONS, orderedCarName, themeCar } from '../lib/mmiThemes';
+import { SUPPORT_EMAIL, THEMES_PATH, THEME_OPTIONS, orderedCarName, themeCar } from '../lib/mmiThemes';
 import './MmiThemes.css';
 
 const RESTART = {
@@ -13,7 +13,7 @@ export default function MmiInstall() {
   const [carId, setCarId] = useState('');
   useEffect(() => { if (themeCar(params.get('car'))) setCarId(params.get('car')); }, [params]);
   const car = themeCar(carId);
-  return <main className="themes-page"><section className="theme-section theme-install">
+  return <main className="themes-page mmi3g"><section className="theme-section theme-install">
     <h1>Install your themes</h1>
     <p>You need the download from your <Link to="/account">account</Link>, an SD card and a parked car. The install takes up to 35 minutes, and the MMI must stay on the whole time.</p>
     <div className="theme-form" style={{ margin: '26px 0 10px', maxWidth: 420 }}><div><label className="fl" htmlFor="install-car">Your car</label><select className="fi" id="install-car" value={carId} onChange={event => setCarId(event.target.value)}><option value="">Choose your car to see its restart keys</option>{THEME_OPTIONS.cars.map(item => <option key={item.id} value={item.id}>{orderedCarName(item)}</option>)}</select></div></div>
@@ -29,7 +29,8 @@ export default function MmiInstall() {
     </ol>
     <h2>Good to know</h2>
     <p>After every start, the MMI needs about 2 minutes to initialize.</p>
-    <p>If the screen says “Not made for this car”, nothing was installed. <Link to="/contact">Contact us</Link> with your order number.</p>
+    <p>If the screen says “Not made for this car”, nothing was installed. Contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order number.</p>
+    <p>Contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for support with anything else.</p>
     <p>Set up themes while parked.</p>
     <p style={{ marginTop: 28 }}><Link to={THEMES_PATH}>See all 18 themes</Link></p>
   </section></main>;

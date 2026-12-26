@@ -3,10 +3,11 @@ import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { apiFetch } from '../lib/api';
 import { THEME_OPTIONS, isUpdateItem, themeMoney } from '../lib/mmiThemes';
+import { themeProduct } from '../lib/mmiThemePrice';
 import { putFile } from '../lib/putFile';
 import { shrinkPhoto } from '../lib/photo';
 
-const { update } = THEME_OPTIONS;
+const { photos, update, upgrade, sdCard, restoreCard } = THEME_OPTIONS;
 
 function PhotoSlot({ orderId, photo, added, onAdded, onBusy }) {
   const [preview, setPreview] = useState('');
@@ -43,43 +44,57 @@ function PhotoSlot({ orderId, photo, added, onAdded, onBusy }) {
   </li>;
 }
 
-export default function ThemeCardUpdate({ order, onClose }) {
+const TEXT = {
+  [update.productType]: ['Update my most recent card', 'Changed your car? Send the same six photos again, taken as the car looks now. We put the new look on your MMI screens and make you a new download for the same VIN. Your current download keeps working.', 'What did you change? (optional)'],
+  [upgrade.productType]: ['Upgrade to Platinum', 'Send us six photos of your car. We make your artwork from them, with your paint, wheels, fitment and engine bay, plus a startup screen with your own car. You get a new download for the same VIN.', 'Anything we should know? (optional)'],
+  paid: ['Send your Platinum photos', 'We make your artwork from these six photos. It takes 12–24 business hours after they are in.', 'Anything we should know? (optional)'],
+};
+
+// Collects the six photos: for a paid Platinum order, or before paying for an
+// upgrade or an update.
+export default function ThemeCardUpdate({ order, onClose, onSent }) {
   const { items, addItem } = useCart();
   const nav = useNavigate();
+  const { productType, refundText } = order.update;
+  const [title, intro, noteLabel] = TEXT[productType || 'paid'];
   const [added, setAdded] = useState(order.update.photos);
   const [note, setNote] = useState(order.update.note);
+  const [cards, setCards] = useState({ sdCard: false, restoreCard: false });
   const [sending, setSending] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
-  const missing = update.photos.length - added.length;
+  const missing = photos.length - added.length;
+  const config = { productType, themeOrderId: order.id, ...cards };
+  const product = productType && themeProduct(config);
   async function submit(event) {
     event.preventDefault();
     setSaving(true);
     setError('');
     try {
       await apiFetch(`/api/theme-orders/${order.id}/update`, { method: 'POST', body: JSON.stringify({ note }) });
+      if (!product) { onSent(); return; }
       if (!items.some(item => isUpdateItem(item) && item.config.themeOrderId === order.id)) {
-        addItem({
-          name: update.name, detail: `${order.detail}, for theme order ${order.orderNumber}`, price: update.priceCents / 100, quantity: 1,
-          config: { productType: update.productType, themeOrderId: order.id },
-        });
+        addItem({ name: product.name, detail: `${order.detail}, for order ${order.orderNumber}`, price: product.priceCents / 100, quantity: 1, config });
       }
       nav('/checkout');
     } catch (problem) { setError(problem.message); setSaving(false); }
   }
+  const cardChoice = (key, text, card) => <label className="theme-check"><input type="checkbox" checked={cards[key]} onChange={event => setCards({ ...cards, [key]: event.target.checked })} /><span>{text} for {themeMoney(card.priceCents)}, shipped within the contiguous U.S.</span></label>;
   return <form className="theme-update" onSubmit={submit}>
-    <h4>Update my most recent card</h4>
-    <p>Changed your car? Send the same six photos again, taken as the car looks now. We put the new look on your MMI screens and make you a new download for the same VIN, ending in {order.vinLast4}. Your current download keeps working.</p>
-    <p>Take them outside in even light, with nothing in front of the car. Only the wheel photo is a close-up; the others show the whole car.</p>
-    <ul className="theme-photos">{update.photos.map(photo => <PhotoSlot key={photo.id} orderId={order.id} photo={photo} added={added.includes(photo.id)}
+    <h4>{title}</h4>
+    {order.photoRequest && <p className="theme-photo-request"><strong>We need a better photo:</strong> {order.photoRequest}</p>}
+    <p>{intro}</p>
+    <p>Shoot in open shade or soft daylight, with nothing in front of the car. Only the wheel photo is a close-up; the others show the whole car.</p>
+    <ul className="theme-photos">{photos.map(photo => <PhotoSlot key={photo.id} orderId={order.id} photo={photo} added={added.includes(photo.id)}
       onAdded={(id, on) => setAdded(now => (on ? [...now.filter(other => other !== id), id] : now.filter(other => other !== id)))}
       onBusy={change => setSending(count => count + change)} />)}</ul>
-    <label htmlFor={`theme-note-${order.id}`}>What did you change? (optional)</label>
+    <label htmlFor={`theme-note-${order.id}`}>{noteLabel}</label>
     <textarea className="fi" id={`theme-note-${order.id}`} rows={3} maxLength={1500} placeholder="New wheels, lowered, black grille…" value={note} onChange={event => setNote(event.target.value)} />
-    {order.update.refundText && <p className="theme-update-refund"><strong>Refunds:</strong> {order.update.refundText}</p>}
+    {product && <div className="theme-card-choices">{cardChoice('sdCard', 'Add a prebuilt SD card', sdCard)}{cardChoice('restoreCard', 'Add a restore card that brings back the original look', restoreCard)}</div>}
+    {product && refundText && <p className="theme-update-refund"><strong>Refunds:</strong> {refundText}</p>}
     <div className="theme-orders-actions">
-      <button className="btn" disabled={saving || sending > 0 || missing > 0}>{saving ? 'Saving…' : `Continue to payment, ${themeMoney(update.priceCents)}`}</button>
-      <button type="button" className="btn-outline" onClick={onClose}>Close</button>
+      <button className="btn" disabled={saving || sending > 0 || missing > 0}>{saving ? 'Saving…' : product ? `Continue to payment, ${themeMoney(product.priceCents)}` : 'Send my photos'}</button>
+      {onClose && <button type="button" className="btn-outline" onClick={onClose}>Close</button>}
     </div>
     <p role="status">{sending > 0 ? 'Sending your photo…' : missing > 0 ? `${missing} ${missing === 1 ? 'photo' : 'photos'} still missing.` : 'All six photos are in.'}</p>
     {error && <p className="theme-error" role="alert">{error}</p>}
