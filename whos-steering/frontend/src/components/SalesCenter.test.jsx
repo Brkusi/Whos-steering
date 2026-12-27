@@ -19,7 +19,7 @@ beforeEach(() => {
   apiFetch.mockImplementation((path, options) => {
     if (options?.method === 'POST') return Promise.resolve({ status: 'resolved', sentAt: lead.created_at });
     if (options?.method === 'PATCH') return Promise.resolve({ ok: true });
-    if (path.startsWith('/api/sales/admin/fitment')) return Promise.resolve({ leads: [lead], total: 1, hasMore: false });
+    if (path.startsWith('/api/sales/admin/fitment')) return Promise.resolve({ leads: [lead], total: 1, hasMore: false, confirmationAvailable: true });
     return Promise.resolve(report);
   });
 });

@@ -68,7 +68,7 @@ router.get('/admin/fitment',adminRequired,wrap(async(req,res)=>{
   const total=Number(count.rows[0].total);
   const direction=sort==='newest'?'DESC':'ASC';
   const rows=await pool.query(`SELECT id,email,payload,created_at,status,last_sent_at AS confirmation_sent_at FROM sales_leads WHERE ${where} ORDER BY created_at ${direction},id ${direction} LIMIT 25 OFFSET $${params.length+1}`,[...params,(page-1)*25]);
-  res.set('Cache-Control','no-store').json({leads:rows.rows,total,page,hasMore:page*25<total});
+  res.set('Cache-Control','no-store').json({leads:rows.rows,total,page,hasMore:page*25<total,confirmationAvailable:sales.mailReady()});
 }));
 router.post('/admin/fitment/:id/confirm',adminRequired,wrap(async(req,res)=>{
   if (!token.test(req.params.id)) return res.status(404).json({error:'Fitment request not found.'});
