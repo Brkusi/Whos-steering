@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
@@ -21,7 +21,7 @@ import './MmiThemes.css';
 
 const { tiers, upgrade, sdCard, restoreCard, photos } = THEME_OPTIONS;
 const APEX = THEMES.find(theme => theme.id === '05-apex');
-const SECTIONS = [['overview', 'Overview'], ['themes', 'Themes'], ['pricing', 'Pricing'], ['fit', 'Compatibility'], ['delivery', 'SD card'], ['install', 'Installation'], ['support', 'Support'], ['purchase', 'Buy now']];
+const SECTIONS = [['purchase', 'Buy now'], ['themes', 'Themes'], ['fit', 'Compatibility'], ['install', 'Installation'], ['support', 'Support']];
 
 const FEATURES = [
   ['All 18 themes with on-the-fly switching', true],
@@ -146,29 +146,36 @@ function CheckYourCar() {
 }
 
 function Packages({ tier, setTier }) {
-  return <section id="pricing">
-    <h2>Compare <b>packages</b></h2>
+  return <section id="pricing" className="mmi-order-step" aria-labelledby="mmi-packages-heading">
+    <h3 id="mmi-packages-heading">1. Choose your <b>package</b></h3>
     <div className="mmi-plans" role="radiogroup" aria-label="Package">
       {[['gold', 'Gold', 'Your model and color from our standard artwork'], ['platinum', 'Platinum', 'Artwork made from photos of your own car']].map(([id, label, text]) => <label className="mmi-package" key={id}>
         <input type="radio" name="mmi-tier" checked={tier === id} onChange={() => setTier(id)} /><span><strong>{themeMoney(tiers[id].priceCents)}</strong><em>{label}</em><small>{text}</small></span>
       </label>)}
     </div>
-    <table className="mmi-compare" aria-label="Gold and Platinum features">
-      <thead><tr><th scope="col">Features and add-ons</th><th scope="col">Gold</th><th scope="col">Platinum</th></tr></thead>
-      <tbody>{FEATURES.map(([text, gold]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>✓ {text.includes('$') ? 'Available' : 'Included'}</td></tr>)}
-        <tr><th scope="row">Restore card file to download, brings back the original Audi look</th><td>✓ Included</td><td>✓ Included</td></tr>
-        <tr><th scope="row">Prebuilt SD card, free shipping in the contiguous U.S.</th><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td></tr>
-        <tr><th scope="row">Restore card, free shipping in the contiguous U.S.</th><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td></tr></tbody>
-    </table>
-    <div className="mmi-note"><strong>Gold files are typically ready quickly</strong><p>{GOLD_WAIT} We email you when you can download them.</p></div>
-    <div className="mmi-note"><strong>Platinum artwork takes 12–24 business hours</strong><p>The time starts when your six photos are in. Check your email in case we need a clearer photo or a better angle. See the <a href="#photos">photo guide</a>.</p></div>
-    <p>All V1 updates are free for Gold and Platinum. Live gauges and support for select OBD setups, including Dyno Spectrum DS1, are in development and have no date yet.</p>
-    <a className="mmi-primary" href="#purchase">Continue to purchase</a>
-    <div className="mmi-upgrade-card"><span className="mmi-tag">For Gold owners</span>
-      <h2>Have Gold and want the full <b>Platinum</b> package?</h2>
-      <p>Upgrade your Gold order for <strong>{themeMoney(upgrade.priceCents)}</strong>. You get artwork made from photos of your car, including its wheels, paint, fitment and engine bay, plus a personalized startup screen.</p>
-      <Link className="mmi-secondary" to="/account">Upgrade in your account</Link>
-    </div>
+    {tier === 'platinum' && <p className="mmi-package-note">Pay first, then upload six photos in your account. Your custom artwork and startup screen take 12–24 business hours after we receive your photos.</p>}
+    <a className="mmi-secondary" href="#fit">Continue to your Audi</a>
+    <details className="mmi-order-details">
+      <summary>Compare everything included</summary>
+      <table className="mmi-compare" aria-label="Gold and Platinum features">
+        <thead><tr><th scope="col">Features and add-ons</th><th scope="col">Gold</th><th scope="col">Platinum</th></tr></thead>
+        <tbody>{FEATURES.map(([text, gold]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>✓ {text.includes('$') ? 'Available' : 'Included'}</td></tr>)}
+          <tr><th scope="row">Restore card file to download, brings back the original Audi look</th><td>✓ Included</td><td>✓ Included</td></tr>
+          <tr><th scope="row">Prebuilt SD card, free shipping in the contiguous U.S.</th><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td></tr>
+          <tr><th scope="row">Restore card, free shipping in the contiguous U.S.</th><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td></tr></tbody>
+      </table>
+      <div className="mmi-note"><strong>Gold files are typically ready quickly</strong><p>{GOLD_WAIT} We email you when you can download them.</p></div>
+      <div className="mmi-note"><strong>Platinum artwork takes 12–24 business hours</strong><p>The time starts when your six photos are in. Check your email in case we need a clearer photo or a better angle. See the <a href="#photos">photo guide</a>.</p></div>
+      <p>All V1 updates are free for Gold and Platinum. Live gauges and support for select OBD setups, including Dyno Spectrum DS1, are in development and have no date yet.</p>
+    </details>
+  </section>;
+}
+
+function GoldUpgrade() {
+  return <section className="mmi-upgrade-card"><span className="mmi-tag">For Gold owners</span>
+    <h2>Have Gold and want the full <b>Platinum</b> package?</h2>
+    <p>Upgrade your Gold order for <strong>{themeMoney(upgrade.priceCents)}</strong>. You get artwork made from photos of your car, including its wheels, paint, fitment and engine bay, plus a personalized startup screen.</p>
+    <Link className="mmi-secondary" to="/account">Upgrade in your account</Link>
   </section>;
 }
 
@@ -189,15 +196,14 @@ function Fit({ build, set, platinum }) {
   const result = checkVin(build.vin, build.car);
   const ready = build.car && build.color;
   const name = ready && `Audi ${themeCar(build.car).label} · ${build.color} · ${build.optics}`;
-  return <section id="fit">
-    <h2>Check your <b>Audi</b></h2>
-    <p>The VIN shows the likely model and year. For the installed system, open <strong>Setup MMI, then Version information</strong>, and read the first line.</p>
+  return <section id="fit" className="mmi-order-step" aria-labelledby="mmi-fit-heading">
+    <h3 id="mmi-fit-heading">2. Check your <b>Audi</b></h3>
+    <p>Fields marked with an asterisk are required. To find your software version, open <strong>Setup MMI, then Version information</strong>, and read the first line.</p>
     <div className="mmi-build" id="select-build">
-      <h3>Select your <b>build</b></h3>
       <div className="mmi-build-layout">
         <div className="mmi-fields">
-          <label>Audi model<select id="mmi-car" value={build.car} onChange={event => set('car', event.target.value)}><option value="">Select model</option>{THEME_OPTIONS.cars.map(car => <option key={car.id} value={car.id}>{orderedCarName(car)}</option>)}</select></label>
-          <label>Paint<select id="mmi-color" value={build.color} onChange={event => set('color', event.target.value)}><option value="">Select paint</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></label>
+          <label>Audi model <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-car" aria-required="true" value={build.car} onChange={event => set('car', event.target.value)}><option value="">Select model</option>{THEME_OPTIONS.cars.map(car => <option key={car.id} value={car.id}>{orderedCarName(car)}</option>)}</select></label>
+          <label>Paint <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-color" aria-required="true" value={build.color} onChange={event => set('color', event.target.value)}><option value="">Select paint</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></label>
           <label>Exterior trim<select id="mmi-optics" value={build.optics} onChange={event => set('optics', event.target.value)}>{THEME_OPTIONS.optics.map(optics => <option key={optics}>{optics}</option>)}</select></label>
           <p>{platinum ? 'With Platinum, we match the wheels and details to your photos.' : 'Gold shows the standard wheels in the picture.'}</p>
         </div>
@@ -206,11 +212,11 @@ function Fit({ build, set, platinum }) {
       </div>
     </div>
     <div className="mmi-two">
-      <div><label>VIN<input id="mmi-vin" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="17-character VIN" value={build.vin} onChange={event => set('vin', event.target.value.toUpperCase())} /></label>
+      <div><label>VIN <span className="mmi-required" aria-hidden="true">*</span><input id="mmi-vin" aria-required="true" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="17-character VIN" value={build.vin} onChange={event => set('vin', event.target.value.toUpperCase())} /></label>
         <p className={result && !result.ok ? 'mmi-hint wrong' : 'mmi-hint'} role="status">{result?.text || 'We lock your files to this VIN. You confirm it again at checkout.'}</p></div>
-      <div><label>MMI software version<select id="mmi-version" value={build.version} onChange={event => set('version', event.target.value)}><option value="">Choose the version shown on your MMI</option>{MMI_VERSIONS.map(group => <optgroup key={group.region} label={group.label}>{group.versions.map(version => <option key={version}>{version}</option>)}</optgroup>)}<option value="other">My version is not in this list</option></select></label>
+      <div><label>MMI software version <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-version" aria-required="true" value={build.version} onChange={event => set('version', event.target.value)}><option value="">Choose the version shown on your MMI</option>{MMI_VERSIONS.map(group => <optgroup key={group.region} label={group.label}>{group.versions.map(version => <option key={version}>{version}</option>)}</optgroup>)}<option value="other">My version is not in this list</option></select></label>
         {build.version === 'other' && <p className="mmi-hint wrong">Please <a href="#check-your-car">ask us to check your car</a> before you buy.</p>}
-        <label className="mmi-check"><input id="mmi-factory" type="checkbox" checked={build.factorySoftware} onChange={event => set('factorySoftware', event.target.checked)} /> <span>My MMI runs unmodified factory software.</span></label></div>
+        <label className="mmi-check"><input id="mmi-factory" type="checkbox" aria-required="true" checked={build.factorySoftware} onChange={event => set('factorySoftware', event.target.checked)} /> <span>My MMI runs unmodified factory software. <span className="mmi-required" aria-hidden="true">*</span></span></label></div>
     </div>
     <details><summary>Model and year guide</summary><table><tbody>{THEME_OPTIONS.cars.map(car => <tr key={car.id}><td>{car.chassis}</td><td>{car.label}</td><td>{car.years}</td></tr>)}</tbody></table></details>
     <details><summary>Head units, regions and exclusions</summary>
@@ -219,6 +225,7 @@ function Fit({ build, set, platinum }) {
       <p>We developed and tested the software in our own Audi A6 C7 3.0T with the eight-speed automatic. The other models get the same themes with their own car pictures.</p>
     </details>
     <CheckYourCar />
+    <a className="mmi-secondary mmi-fit-continue" href="#delivery">Continue to delivery</a>
   </section>;
 }
 
@@ -233,54 +240,62 @@ function PhotoGuide() {
 }
 
 function Purchase({ offer, build, tier, cards, setCards }) {
-  const { addItem, setCartOpen } = useCart();
-  const [error, setError] = useState('');
+  const { addItem } = useCart();
+  const navigate = useNavigate();
+  const submitted = useRef(false);
+  const [reviewAttempted, setReviewAttempted] = useState(false);
   const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: build.version, factorySoftware: build.factorySoftware };
   const product = themeProduct(config);
   const vin = checkVin(build.vin, build.car);
-  const steps = [
-    ['pricing', 'Choose Gold or Platinum', true],
-    ['select-build', 'Select your model and paint', Boolean(build.car && build.color)],
-    ['mmi-vin', 'Enter your VIN', Boolean(vin?.ok)],
-    ['mmi-version', 'Choose your MMI software version and confirm the factory software', Boolean(build.version && build.version !== 'other' && build.factorySoftware)],
-  ];
-  function add() {
-    const missing = steps.find(step => !step[2]);
-    if (missing) { setError(`Still to do: ${missing[1].charAt(0).toLowerCase()}${missing[1].slice(1)}.`); return; }
-    setError('');
+  const missing = [
+    ['mmi-car', 'Select your model.', build.car],
+    ['mmi-color', 'Select your paint.', build.color],
+    ['mmi-vin', 'Enter the VIN for your Audi.', vin?.ok],
+    ['mmi-version', 'Choose your factory MMI software version.', build.version && build.version !== 'other'],
+    ['mmi-factory', 'Confirm you run unmodified factory software.', build.factorySoftware],
+  ].find(([, , ready]) => !ready);
+
+  function checkout() {
+    if (missing) {
+      setReviewAttempted(true);
+      return;
+    }
+    if (submitted.current) return;
+    submitted.current = true;
     checkedVin.value = build.vin;
     addItem({ name: product.name, detail: `${orderedCarName(themeCar(build.car))} · ${build.color} · ${build.optics}`, price: product.priceCents / 100, quantity: 1, config });
-    setCartOpen(true);
+    navigate('/checkout');
   }
-  return <>
-    <section id="delivery"><h2>Cards <b>shipped to you</b></h2>
-      <h3>Prebuilt SD card</h3>
-      <p>Choose a prebuilt SD card and we’ll ship it with your package loaded. It arrives ready to insert, with no copying or formatting. The download is in your account as well.</p>
-      <label className="mmi-check"><input id="mmi-sd" type="checkbox" checked={cards.sdCard} onChange={event => setCards({ ...cards, sdCard: event.target.checked })} /> <span>Add a prebuilt SD card for {themeMoney(sdCard.priceCents)} (optional). Free shipping within the contiguous U.S.</span></label>
-      <h3>Restore card</h3>
-      <p>A separate card that brings back the original Audi look. The file is included with every package, so you can make this card yourself. Or we ship it to you, ready to insert.</p>
-      <label className="mmi-check"><input id="mmi-restore" type="checkbox" checked={cards.restoreCard} onChange={event => setCards({ ...cards, restoreCard: event.target.checked })} /> <span>Add a restore card for {themeMoney(restoreCard.priceCents)} (optional). Free shipping within the contiguous U.S.</span></label>
-    </section>
-    <section id="purchase"><div className="mmi-purchase">
-      <h2>Purchase <b>MMI 3G+ software</b></h2>
-      <BootScreen build={build} platinum={tier === 'platinum'} />
-      <div>{offer?.open ? <>
-        <p><strong>You need a Who’s Steering account for every MMI purchase.</strong> You can create one at checkout.</p>
-        <ol>{steps.map(([id, text, done]) => <li key={id} className={done ? 'done' : undefined}><a href={`#${id}`}>{text}</a>{done && <span aria-label="done"> ✓</span>}</li>)}</ol>
-        <p className="mmi-total"><span>{product.name}</span> <strong>{themeMoney(product.priceCents)}</strong></p>
-        {tier === 'gold' && <div className="mmi-note"><strong>After you pay, we prepare your Gold files.</strong><p>{GOLD_WAIT}</p></div>}
-        {tier === 'platinum' && <div className="mmi-note"><strong>After you pay, send us your six photos in your account.</strong><p>Allow 12–24 business hours from then for your artwork.</p></div>}
-        <dl><dt>MMI software it needs</dt><dd><MmiRule text={offer.softwareText} /></dd></dl>
-        <details><summary>Refund rules</summary><MmiRule text={offer.refundText} /></details>
-        <p>Some promo codes do not apply to MMI packages.</p>
-        {error && <p className="theme-error" role="alert">{error}</p>}
-        <button type="button" className="mmi-primary" onClick={add}>Add to cart</button>
-      </> : <>
-        <p>{offer ? 'Not on sale yet. Leave your email and we’ll tell you when you can order.' : 'Checking availability…'}</p>
-        {offer && <ProductWaitlist product={THEMES_WAITLIST} button="Tell me when I can order" consentText="Email me when the Audi MMI 3G+ software is available." />}
-      </>}</div>
-    </div></section>
-  </>;
+  return <section id="delivery" className="mmi-order-step" aria-labelledby="mmi-delivery-heading">
+    <h3 id="mmi-delivery-heading">3. Review and <b>check out</b></h3>
+    {offer?.open ? <>
+      <div className="mmi-delivery-layout">
+        <div>
+          <p>Your package includes theme and factory restore downloads. Add ready-to-insert cards if you want them shipped.</p>
+          <div className="mmi-delivery-options">
+            <label className="mmi-check"><input id="mmi-sd" type="checkbox" checked={cards.sdCard} onChange={event => setCards({ ...cards, sdCard: event.target.checked })} /> <span>Prebuilt SD card (optional) <strong>+{themeMoney(sdCard.priceCents)}</strong></span></label>
+            <label className="mmi-check"><input id="mmi-restore" type="checkbox" checked={cards.restoreCard} onChange={event => setCards({ ...cards, restoreCard: event.target.checked })} /> <span>Prebuilt restore card (optional) <strong>+{themeMoney(restoreCard.priceCents)}</strong></span></label>
+          </div>
+          <p className="mmi-hint">Standard shipping is included in the contiguous U.S.</p>
+        </div>
+        <div className="mmi-purchase">
+          <div>
+            <p className="mmi-total"><span>{product.name}</span><strong>{themeMoney(product.priceCents)}</strong></p>
+            {tier === 'platinum'
+              ? <p>After payment, upload six photos from <strong>Audi MMI Downloads</strong> in your account. <a href="#photos">See the required angles.</a></p>
+              : <p>{GOLD_WAIT} We email you when your files are ready.</p>}
+            <p>Sign in or create an account at checkout. Any eligible promo code is applied there.</p>
+            <details><summary>Compatibility and refund rules</summary><h4>Supported software</h4><MmiRule text={offer.softwareText} /><h4>Refunds</h4><MmiRule text={offer.refundText} /></details>
+            {reviewAttempted && missing && <p className="theme-error" role="alert">{missing[1]} <a href={`#${missing[0]}`} onClick={() => document.getElementById(missing[0])?.focus()}>Go to this field</a></p>}
+            <button type="button" className="mmi-primary" onClick={checkout}>Continue to checkout</button>
+          </div>
+        </div>
+      </div>
+    </> : <>
+      <p>{offer ? 'Not on sale yet. Leave your email and we’ll tell you when you can order.' : 'Checking availability…'}</p>
+      {offer && <ProductWaitlist product={THEMES_WAITLIST} button="Tell me when I can order" consentText="Email me when the Audi MMI 3G+ software is available." />}
+    </>}
+  </section>;
 }
 
 export function MmiThemesCard() {
@@ -325,11 +340,18 @@ export default function MmiThemes() {
         <div><h1>Audi MMI 3G+ <b>Software</b></h1>
           <strong>Custom software by Complaints</strong>
           <p>Switch between 18 themes on the fly. Preview the Home and Drive Select screens, check your Audi, and choose your package.</p>
-          <a className="mmi-primary mmi-start" href="#purchase">Start my purchase <span>From {themeMoney(tiers.gold.priceCents)}</span></a>
-          <div className="mmi-actions"><a className="mmi-secondary" href="#fit">Check my Audi</a><a className="mmi-secondary" href="#pricing">Compare packages</a></div></div>
+          <a className="mmi-primary mmi-start" href="#purchase" onClick={() => setTier('platinum')}>Buy Platinum <span>{themeMoney(tiers.platinum.priceCents)} · Custom artwork of your Audi</span></a>
+          <div className="mmi-actions"><a className="mmi-secondary" href="#purchase" onClick={() => setTier('gold')}>Shop Gold</a><a className="mmi-secondary" href="#fit">Check compatibility</a></div></div>
         <img src={themeImage(APEX)} alt={themeAlt(APEX, 'home', 'black-a6')} width="800" height="480" fetchpriority="high" />
       </section>
       <WaitlistUnsubscribe />
+      <section id="purchase" className="mmi-order" aria-labelledby="mmi-order-heading">
+        <h2 id="mmi-order-heading">Order your <b>MMI software</b></h2>
+        {offer?.open === false && <p className="mmi-note">Ordering is currently closed. <a href="#delivery">Join the waitlist</a>.</p>}
+        <Packages tier={tier} setTier={setTier} />
+        <Fit build={build} set={set} platinum={tier === 'platinum'} />
+        <Purchase offer={offer} build={build} tier={tier} cards={cards} setCards={setCards} />
+      </section>
       <Gallery comparable={originalScreensReady || testSite} />
       <section><h2>Inside the <b>MMI</b></h2>
         <div className="mmi-three">
@@ -338,10 +360,8 @@ export default function MmiThemes() {
           <div><h3>Matching menus</h3><p>Setup MMI, radio, media, phone, tone, vehicle settings and servicing share one new design. The navigation map stays Audi’s.{CONFIRMED_IN_CAR.trafficPages && ' Traffic messages have their own new page.'}</p></div>
         </div>
       </section>
-      <Packages tier={tier} setTier={setTier} />
-      <Fit build={build} set={set} platinum={tier === 'platinum'} />
-      {tier === 'platinum' && <PhotoGuide />}
-      <Purchase offer={offer} build={build} tier={tier} cards={cards} setCards={setCards} />
+      <PhotoGuide />
+      <GoldUpgrade />
       <section id="install"><h2>Set up your <b>SD card</b></h2>
         <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong> with a <strong>Master Boot Record (MBR)</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, check MBR in Disk Management.</p>
         <p><a href="https://www.google.com/search?q=full+size+16GB+32GB+SDHC+SD+memory+card+near+me" target="_blank" rel="noopener noreferrer">Find the right SD card near me ↗</a></p>

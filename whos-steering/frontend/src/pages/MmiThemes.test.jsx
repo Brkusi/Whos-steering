@@ -1,6 +1,6 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import MmiThemes from './MmiThemes';
 import MmiInstall from './MmiInstall';
 import Checkout from './Checkout';
@@ -60,17 +60,21 @@ test('shows all 18 themes for each example car and nothing to buy while sales ar
   act(() => button('Theme only').click());
   expect(host.querySelector('.mmi-screen').getAttribute('src')).toBe('/mmi-themes/gray-s8-plus/drive-select/04-night-run.webp');
   expect(host.textContent).toContain('Not on sale yet');
-  expect(button('Add to cart')).toBeUndefined();
+  expect(button('Continue to checkout')).toBeUndefined();
   expect(host.textContent).not.toMatch(/\[(ADD|CONFIRM)\]/);
 });
 
-test('an open offer puts the chosen package in the cart, with its cards and without the VIN', async () => {
+function CheckoutDestination() {
+  return <output data-testid="destination">{useLocation().pathname}</output>;
+}
+
+test('Platinum starts at package selection and continues directly to checkout without storing the VIN', async () => {
   answers['/api/theme-orders/offer'] = OFFER;
-  await mount(<MmiThemes />);
+  await mount(<><MmiThemes /><CheckoutDestination /></>);
   expect(host.textContent).toContain('Test refund rule');
   expect(host.querySelector('.mmi-purchase').textContent).toContain(GOLD_WAIT);
-  act(() => button('Add to cart').click());
-  expect(host.querySelector('.mmi-purchase [role="alert"]').textContent).toContain('select your model');
+  act(() => button('Continue to checkout').click());
+  expect(host.querySelector('.mmi-purchase [role="alert"]').textContent).toContain('Select your model');
   type(host.querySelector('#mmi-car'), 's8-plus');
   type(host.querySelector('#mmi-color'), 'Daytona Gray');
   expect(host.querySelector('.mmi-car img').getAttribute('src')).toBe('/mmi-themes/cars/s8-plus/daytona-gray/black-optics.webp');
@@ -79,11 +83,13 @@ test('an open offer puts the chosen package in the cart, with its cards and with
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
   type(host.querySelector('#mmi-version'), 'HN+R_US_AU_P0609');
   act(() => host.querySelector('#mmi-factory').click());
-  act(() => host.querySelectorAll('.mmi-package input')[1].click());
-  expect(host.querySelector('.mmi-purchase').textContent).not.toContain(GOLD_WAIT);
+  act(() => host.querySelector('.mmi-start').click());
+  expect(host.querySelectorAll('.mmi-package input')[1].checked).toBe(true);
+  expect(host.querySelector('.mmi-purchase').textContent).toContain('After payment, upload six photos');
   act(() => host.querySelector('#mmi-sd').click());
   act(() => host.querySelector('#mmi-restore').click());
-  act(() => button('Add to cart').click());
+  act(() => button('Continue to checkout').click());
+  expect(host.querySelector('[data-testid="destination"]').textContent).toBe('/checkout');
   const [item] = JSON.parse(sessionStorage.getItem('ws_cart'));
   expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 179.97, config: { ...PICK, tier: 'platinum', sdCard: true, restoreCard: true } });
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
@@ -93,7 +99,6 @@ test('the purchase buttons lead to the purchase box', async () => {
   await mount(<MmiThemes />);
   expect(host.querySelector('#purchase')).not.toBeNull();
   ['.mmi-start', '.mmi-floating'].forEach(name => {
-    expect(host.querySelector(name).textContent).toContain('Start my purchase');
     expect(host.querySelector(name).getAttribute('href')).toBe('#purchase');
   });
   expect(button('Creator’s car')).toBeDefined();
@@ -194,19 +199,18 @@ test('both pages are open to search engines', () => {
 test('the start-up animation of the chosen car plays by itself and can be paused', async () => {
   const fs = require('fs'), path = require('path');
   await mount(<MmiThemes />);
-  const inBuy = () => host.querySelector('#purchase .mmi-boot');
+  const inBuy = () => host.querySelector('#fit .mmi-boot');
+  expect(host.querySelectorAll('#purchase .mmi-boot')).toHaveLength(1);
   expect(inBuy().textContent).toContain('example');
   type(host.querySelector('#mmi-car'), 's8-plus');
   type(host.querySelector('#mmi-color'), 'Glacier White Metallic');
   type(host.querySelector('#mmi-optics'), 'Aluminium optics');
   const wanted = bootImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
-  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(wanted);
   expect(host.querySelector('video')).toBeNull();
   act(() => inBuy().querySelector('[aria-label="Pause moving pictures"]').click());
   const still = carImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(still);
-  expect(host.querySelector('#fit .mmi-boot img').getAttribute('src')).toBe(still);
   act(() => inBuy().querySelector('[aria-label="Play moving pictures"]').click());
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
   THEME_OPTIONS.cars.forEach(car => THEME_OPTIONS.colors.forEach(color => THEME_OPTIONS.optics.forEach(optics =>

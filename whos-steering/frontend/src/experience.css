@@ -531,3 +531,21 @@ body[data-route=configure] .ob.on {
 [data-motion=off] :is(.ticker-track, .orbit-belt, .christmas-lights span, .cluster-coming i, .cluster-hotspot > span, .lighting-hotspot),
 [data-motion=off] :is(.cluster-hotspot > span, .lighting-hotspot, .lighting-hotspot > span)::after,
 [data-motion=off] .lighting-hotspot::before { animation-play-state: paused !important; }
+
+.checkout-platinum-note {
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--y);
+  background: #1a1811;
+  color: #eee;
+}
+
+@media (min-width: 1100px) {
+  .checkout-page--mmi :is(.checkout-layout, .checkout-heading) {
+    max-width: none;
+    padding-inline: clamp(32px, 3vw, 56px);
+  }
+  .checkout-page--mmi .checkout-layout {
+    grid-template-columns: minmax(0, 1.65fr) minmax(380px, 1fr);
+  }
+}

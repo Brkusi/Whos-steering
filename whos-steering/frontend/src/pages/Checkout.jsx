@@ -178,6 +178,8 @@ export default function Checkout() {
   // An update uses the car and VIN of the card it updates.
   const newThemes = themeItems.filter(item => !isUpdateItem(item));
   const hasNewThemes = newThemes.length > 0;
+  const hasPlatinum = newThemes.some(item => item.config?.tier === 'platinum' ||
+    item.config?.productType === 'mmi-theme-upgrade');
   const hasCard = themeItems.some(item => shipsCard(item.config));
   const mmiOnly = hasThemes && themeItems.length === items.length;
   const downloadsOnly = mmiOnly && !hasCard;
@@ -360,7 +362,7 @@ export default function Checkout() {
   };
 
   return (
-    <div className="checkout-page"><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>{downloadsOnly ? (hasNewThemes ? 'Enter the VIN of your car and choose how to pay.' : 'Check your details and choose how to pay.') : 'Review your build, add your shipping details, and choose how to pay.'}</p></div>
+    <div className={mmiOnly ? "checkout-page checkout-page--mmi" : "checkout-page"}><div className="checkout-heading"><p className="eyebrow">Your next drive starts here</p><h1>Checkout</h1><p>{downloadsOnly ? (hasNewThemes ? 'Enter the VIN of your car and choose how to pay.' : 'Check your details and choose how to pay.') : 'Review your build, add your shipping details, and choose how to pay.'}</p></div>
       <div className="checkout-layout">
 
 
@@ -368,22 +370,22 @@ export default function Checkout() {
         <div className="checkout-panel">
           {/* Step tabs */}
           <div className="checkout-steps" aria-label="Checkout progress">{[downloadsOnly?(hasNewThemes?'Your car & contact':'Contact'):'Contact & shipping','Payment'].map((label,i)=><button key={label} aria-current={step===i+1?'step':undefined} disabled={i+1>step} onClick={()=>setStep(i+1)}>{i+1}. {label}</button>)}</div>
-          {step===1 && paypalAvailable && <div className="checkout-providers" role="group" aria-label="Payment provider"><button className={provider==='stripe'?'ob on':'ob'} aria-pressed={provider==='stripe'} onClick={()=>setProvider('stripe')}>Card, wallets & pay later</button><button className={provider==='paypal'?'ob on':'ob'} aria-pressed={provider==='paypal'} onClick={()=>setProvider('paypal')}>PayPal</button></div>}
           {/* Step 1 — info */}
           {step === 1 && hasThemes && !user && (
             <div className="checkout-step"><div className="theme-checkout-line" style={{ marginBottom: 0 }}>
-              <h2>Sign in to order</h2>
+              <h2>{hasPlatinum ? 'Sign in to buy Platinum' : 'Sign in to order'}</h2>
               <p>Your files will be in your account, so you need one to order. Your cart stays as it is.</p>
               <Link className="btn" style={{ clipPath: 'none', display: 'inline-block' }} to="/login?next=/checkout">Sign in or create account</Link>
             </div></div>
           )}
           {step === 1 && (!hasThemes || user) && (
             <div className="checkout-step">
+              {hasPlatinum && <p className="checkout-platinum-note"><strong>Your photos come after payment.</strong> Upload six photos under Audi MMI Downloads in your account. Allow 12–24 business hours after they arrive.</p>}
               {newThemes.map(item => <div key={item.cartId} className="theme-checkout-line">
                 <h2>{item.name}</h2><p>{item.detail}</p>
                 <ThemeVinFields value={vinOf(item)} error={vinErrors[item.cartId]} onChange={value => { setVins(prev => ({ ...prev, [item.cartId]: value })); setVinErrors(prev => ({ ...prev, [item.cartId]: '' })); }} />
               </div>)}
-              {hasNewThemes && themeOffer?.open && <div className="theme-checkout-line"><h2>Before you pay</h2><h3>MMI software it needs</h3><MmiRule text={themeOffer.softwareText} /><h3>Refunds</h3><MmiRule text={themeOffer.refundText} /></div>}
+              {hasNewThemes && themeOffer?.open && <details className="theme-checkout-line"><summary>Supported MMI software and refund rules</summary><h3>Supported MMI software</h3><MmiRule text={themeOffer.softwareText} /><h3>Refunds</h3><MmiRule text={themeOffer.refundText} /></details>}
               {themesClosed && <p className="theme-error" role="alert" style={{ marginBottom: 16 }}>The MMI themes are not on sale at the moment. Remove them from your cart to order the rest.</p>}
               <div style={{ fontFamily: '"Barlow Condensed", sans-serif', fontWeight: 900, fontStyle: 'italic', fontSize: 28, marginBottom: 24 }}>{downloadsOnly ? 'CONTACT' : 'CONTACT & SHIPPING'}</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 24 }}>
@@ -410,6 +412,7 @@ export default function Checkout() {
                 </>}
               </div>
               {recoveryAvailable && <label className="sales-consent" style={{display:'flex',gap:10,marginBottom:20}}><input type="checkbox" checked={recoveryConsent} onChange={e=>setRecoveryConsent(e.target.checked)}/>Email me a saved-cart link and up to three reminders if I don’t finish checkout. Unsubscribe anytime.</label>}
+              {paypalAvailable && <div className="checkout-providers" role="group" aria-label="Payment provider"><button className={provider==='stripe'?'ob on':'ob'} aria-pressed={provider==='stripe'} onClick={()=>setProvider('stripe')}>Card, wallets & pay later</button><button className={provider==='paypal'?'ob on':'ob'} aria-pressed={provider==='paypal'} onClick={()=>setProvider('paypal')}>PayPal</button></div>}
               {error && (
                 <div style={{ padding: '10px 14px', background: 'rgba(204,51,0,.1)', border: '1px solid #CC3300', color: '#FF5533', fontSize: 14, marginBottom: 16 }}>{error}</div>
               )}
