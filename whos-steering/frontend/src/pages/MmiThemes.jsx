@@ -340,8 +340,12 @@ export default function MmiThemes() {
         <div><h1>Audi MMI 3G+ <b>Software</b></h1>
           <strong>Custom software by Complaints</strong>
           <p>Switch between 18 themes on the fly. Preview the Home and Drive Select screens, check your Audi, and choose your package.</p>
-          <a className="mmi-primary mmi-start" href="#purchase" onClick={() => setTier('platinum')}>Buy Platinum <span>{themeMoney(tiers.platinum.priceCents)} · Custom artwork of your Audi</span></a>
-          <div className="mmi-actions"><a className="mmi-secondary" href="#purchase" onClick={() => setTier('gold')}>Shop Gold</a><a className="mmi-secondary" href="#fit">Check compatibility</a></div></div>
+          <div className="mmi-buy-options">
+            <a className="mmi-primary mmi-start" href="#purchase" onClick={() => setTier('platinum')}>Buy Platinum <span>{themeMoney(tiers.platinum.priceCents)} · Custom artwork of your Audi</span></a>
+            <a className="mmi-primary mmi-start" href="#purchase" onClick={() => setTier('gold')}>Buy Gold <span>{themeMoney(tiers.gold.priceCents)} · Full package</span></a>
+          </div>
+          <a className="mmi-secondary" href="#fit">Check compatibility</a>
+        </div>
         <img src={themeImage(APEX)} alt={themeAlt(APEX, 'home', 'black-a6')} width="800" height="480" fetchpriority="high" />
       </section>
       <WaitlistUnsubscribe />

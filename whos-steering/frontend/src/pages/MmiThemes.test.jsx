@@ -9,7 +9,7 @@ import { GOLD_WAIT, MMI_REFUND_RULE } from '../lib/mmiRules';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage } from '../lib/mmiThemes';
+import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage, themeMoney } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
 import { seoForRoute } from '../lib/seoCatalog';
 
@@ -83,8 +83,16 @@ test('Platinum starts at package selection and continues directly to checkout wi
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
   type(host.querySelector('#mmi-version'), 'HN+R_US_AU_P0609');
   act(() => host.querySelector('#mmi-factory').click());
-  act(() => host.querySelector('.mmi-start').click());
-  expect(host.querySelectorAll('.mmi-package input')[1].checked).toBe(true);
+  const [buyPlatinum, buyGold] = host.querySelectorAll('.mmi-buy-options .mmi-start');
+  const [gold, platinum] = host.querySelectorAll('.mmi-package input');
+  expect(buyPlatinum.textContent).toContain(themeMoney(THEME_OPTIONS.tiers.platinum.priceCents));
+  expect(buyGold.textContent).toContain(`${themeMoney(THEME_OPTIONS.tiers.gold.priceCents)} · Full package`);
+  act(() => buyPlatinum.click());
+  expect(platinum.checked).toBe(true);
+  act(() => buyGold.click());
+  expect(gold.checked).toBe(true);
+  act(() => buyPlatinum.click());
+  expect(platinum.checked).toBe(true);
   expect(host.querySelector('.mmi-purchase').textContent).toContain('After payment, upload six photos');
   act(() => host.querySelector('#mmi-sd').click());
   act(() => host.querySelector('#mmi-restore').click());
@@ -98,9 +106,9 @@ test('Platinum starts at package selection and continues directly to checkout wi
 test('the purchase buttons lead to the purchase box', async () => {
   await mount(<MmiThemes />);
   expect(host.querySelector('#purchase')).not.toBeNull();
-  ['.mmi-start', '.mmi-floating'].forEach(name => {
-    expect(host.querySelector(name).getAttribute('href')).toBe('#purchase');
-  });
+  const links = host.querySelectorAll('.mmi-start, .mmi-floating');
+  expect(links).toHaveLength(3);
+  links.forEach(link => expect(link.getAttribute('href')).toBe('#purchase'));
   expect(button('Creator’s car')).toBeDefined();
   expect(host.textContent).not.toContain('Black A6');
 });
