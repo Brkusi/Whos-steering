@@ -185,6 +185,11 @@
 .mmi-delivery-options label { padding: 12px; border: 1px solid var(--edge); background: #191919; }
 .mmi-delivery-options strong { color: var(--gold); }
 @media (min-width: 1100px) {
+  .mmi-page, .mmi-nav div {
+    width: min(88%, 1460px);
+    margin-inline: auto;
+    padding-inline: 0;
+  }
   .mmi-build-layout { grid-template-columns: minmax(220px, .7fr) minmax(0, 1.4fr) minmax(0, 1fr); align-items: start; }
   .mmi-build .mmi-fields { grid-column: auto; grid-template-columns: minmax(0, 1fr); }
   .mmi-delivery-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; gap: clamp(24px, 3vw, 48px); }

@@ -542,8 +542,9 @@ body[data-route=configure] .ob.on {
 
 @media (min-width: 1100px) {
   .checkout-page--mmi :is(.checkout-layout, .checkout-heading) {
+    width: min(88%, 1460px);
     max-width: none;
-    padding-inline: clamp(32px, 3vw, 56px);
+    padding-inline: 0;
   }
   .checkout-page--mmi .checkout-layout {
     grid-template-columns: minmax(0, 1.65fr) minmax(380px, 1fr);
