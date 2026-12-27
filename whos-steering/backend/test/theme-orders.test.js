@@ -455,7 +455,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await sales(true);
   });
 
-  await t.test('Platinum sends photos after payment, Gold can upgrade, general promo codes exclude MMI', async () => {
+  await t.test('Platinum sends photos after payment, Gold can upgrade, general promo codes except one exclude MMI', async () => {
     const { photos: SLOTS } = require('../../frontend/src/lib/mmiThemeOptions.json');
     const find = async id => (await mine()).find(row => row.id === id);
     const sendPhotos = async id => {
@@ -472,6 +472,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     const plain = [...intents.values()].at(-1).amount;
     await checkout(buyer, [wheel, line()], { promoCode: 'safe' });
     assert.equal([...intents.values()].at(-1).amount, plain + 7999);
+    // "complaints" is the one general code that also covers the MMI packages.
+    await checkout(buyer, [line()], { promoCode: 'complaints' });
+    assert.equal([...intents.values()].at(-1).amount, 7199);
 
     emails.length = 0;
     const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum' } }));

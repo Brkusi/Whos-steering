@@ -272,7 +272,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
         {tier === 'platinum' && <div className="mmi-note"><strong>After you pay, send us your six photos in your account.</strong><p>Allow 12–24 business hours from then for your artwork.</p></div>}
         <dl><dt>MMI software it needs</dt><dd><MmiRule text={offer.softwareText} /></dd></dl>
         <details><summary>Refund rules</summary><MmiRule text={offer.refundText} /></details>
-        <p>Only Audi MMI promo codes apply to MMI packages.</p>
+        <p>Some promo codes do not apply to MMI packages.</p>
         {error && <p className="theme-error" role="alert">{error}</p>}
         <button type="button" className="mmi-primary" onClick={add}>Add to cart</button>
       </> : <>
