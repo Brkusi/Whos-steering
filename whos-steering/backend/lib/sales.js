@@ -34,6 +34,55 @@ async function save(email,kind,payload,consent) {
   }
   return {url:resumeUrl(id),emailed};
 }
+async function confirmFitment(id) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows: [lead] } = await client.query(
+      "SELECT id, email, payload, status, last_sent_at FROM sales_leads WHERE id=$1 AND kind='fitment' FOR UPDATE",
+      [id]
+    );
+    if (!lead) throw Object.assign(new Error('Fitment request not found.'), { status: 404 });
+    if (lead.last_sent_at) {
+      await client.query('COMMIT');
+      return { status: lead.status, sentAt: lead.last_sent_at, alreadySent: true };
+    }
+    if (lead.status !== 'open') {
+      throw Object.assign(new Error('Reopen the fitment request before sending a confirmation.'), { status: 409 });
+    }
+
+    const name = typeof lead.payload?.fullName === 'string' ? lead.payload.fullName.trim() : '';
+    const greeting = name ? `Hey ${escape(name)}!` : 'Hey!';
+    const subject = 'Your steering wheel fitment is confirmed';
+    try {
+      await mail.sendEmail({
+        to: lead.email,
+        idempotencyKey: `fitment-confirmed-${lead.id}`,
+        subject,
+        html: `${emailHeading(subject)}<p>${greeting}</p>
+          <p>We reviewed your fitment request and confirmed that your steering wheel selections are 100% compatible with the vehicle you submitted.</p>
+          <p>Thanks for choosing Who’s Steering! If you have any questions about your build, just reply to this email.</p>
+          <p>Sincerely,<br>Who’s Steering</p>`,
+      });
+    } catch (error) {
+      console.error('Fitment confirmation email failed:', error.message);
+      throw Object.assign(new Error('Could not send the fitment confirmation. The request is still open. Try again.'), { status: 502 });
+    }
+
+    const { rows: [confirmed] } = await client.query(
+      "UPDATE sales_leads SET status='resolved', last_sent_at=now() WHERE id=$1 RETURNING status, last_sent_at",
+      [id]
+    );
+    await client.query('COMMIT');
+    return { status: confirmed.status, sentAt: confirmed.last_sent_at, alreadySent: false };
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 let running = false;
 async function tick() {
   if(running) return;
@@ -75,4 +124,4 @@ async function initialize() {
   await pool.query('BEGIN; SELECT pg_advisory_xact_lock(8391205); ' + migrations + '; COMMIT;');
   const interval=setInterval(tick,60000); interval.unref(); tick();
 }
-module.exports={save,initialize,mailReady,recoveryReady,captureCheckout};
+module.exports={save,initialize,mailReady,recoveryReady,captureCheckout,confirmFitment};

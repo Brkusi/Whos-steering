@@ -17,6 +17,7 @@ beforeEach(() => {
   container = document.createElement('div'); document.body.appendChild(container); root = createRoot(container);
   apiFetch.mockReset();
   apiFetch.mockImplementation((path, options) => {
+    if (options?.method === 'POST') return Promise.resolve({ status: 'resolved', sentAt: lead.created_at });
     if (options?.method === 'PATCH') return Promise.resolve({ ok: true });
     if (path.startsWith('/api/sales/admin/fitment')) return Promise.resolve({ leads: [lead], total: 1, hasMore: false });
     return Promise.resolve(report);
@@ -41,7 +42,17 @@ test('sales period and chart controls update, and a fitment request can be resol
   expect(container.querySelector('.sales-fitment-selections').textContent).toContain('Purple');
   expect(container.querySelector('.sales-fitment-actions a').href).toBe('https://example.test/wheel.jpg');
   expect(container.querySelectorAll('.sales-fitment-actions a')[1].href).toBe('https://webmail.porkbun.com/');
-  await act(async () => [...container.querySelectorAll('.sales-fitment-actions button')][0].click());
+  await act(async () => [...container.querySelectorAll('.sales-fitment-actions button')].find(button => button.textContent === 'Resolve without email').click());
   expect(apiFetch).toHaveBeenCalledWith('/api/sales/admin/lead-1', { method: 'PATCH', body: JSON.stringify({ status: 'resolved' }) });
   expect(container.textContent).toContain('Fitment request resolved.');
+});
+
+test('confirming compatible fitment sends the email through the approval endpoint', async () => {
+  await act(async () => root.render(<SalesCenter />));
+  await act(async () => container.querySelector('.sales-fitment-row').click());
+  await act(async () => [...container.querySelectorAll('.sales-fitment-actions button')]
+    .find(button => button.textContent === 'Confirm fitment & send email').click());
+  expect(apiFetch).toHaveBeenCalledWith('/api/sales/admin/fitment/lead-1/confirm', { method: 'POST' });
+  expect(container.textContent).toContain('Fitment confirmed and confirmation email sent.');
+  expect(container.textContent).not.toContain('Confirm fitment & send email');
 });

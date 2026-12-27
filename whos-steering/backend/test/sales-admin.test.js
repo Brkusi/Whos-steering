@@ -6,6 +6,7 @@ const vm = require('node:vm');
 test('sales reporting periods and fitment queue use bounded, parameterized queries', async () => {
   const routes = {};
   const admin = () => {};
+  const confirmed = [];
   const router = {
     get: (path, ...handlers) => { routes[`GET ${path}`] = handlers; },
     post: (path, ...handlers) => { routes[`POST ${path}`] = handlers; },
@@ -16,7 +17,7 @@ test('sales reporting periods and fitment queue use bounded, parameterized queri
     calls.push({ sql, params });
     if (sql.includes('AS total FROM sales_leads')) return { rows: [{ total: '1' }] };
     if (sql.includes('WHERE lower(email)=lower($1)')) return { rows: [{ count: '0' }] };
-    if (sql.includes('SELECT id,email,payload,created_at,status FROM sales_leads')) return { rows: [{ id: 'fit-1', status: 'open' }] };
+    if (sql.includes('SELECT id,email,payload,created_at,status,last_sent_at AS confirmation_sent_at FROM sales_leads')) return { rows: [{ id: 'fit-1', status: 'open' }] };
     if (sql.includes('AS purchases')) return { rows: [{ purchases: '2', revenue: '1200.00' }] };
     if (sql.includes('AS orders')) return { rows: [{ orders: '1', revenue: '600.00' }] };
     if (sql.includes('AS open,')) return { rows: [{ open: '1', resolved: '0', oldest_open: '2026-09-30' }] };
@@ -30,7 +31,7 @@ test('sales reporting periods and fitment queue use bounded, parameterized queri
       express: { Router: () => router },
       'express-rate-limit': () => () => {},
       '../db/pool': pool,
-      '../lib/sales': { mailReady: () => true, recoveryReady: () => false, save: async (_email, _kind, payload) => ({payload}) },
+      '../lib/sales': { mailReady: () => true, recoveryReady: () => false, save: async (_email, _kind, payload) => ({payload}), confirmFitment: async id => { confirmed.push(id); return { status: 'resolved', sentAt: '2026-12-27T13:00:00Z' }; } },
       '../middleware/auth': { adminRequired: admin }
     })[name]
   });
@@ -38,6 +39,11 @@ test('sales reporting periods and fitment queue use bounded, parameterized queri
   const next = error => { if (error) throw error; };
   assert.equal(routes['GET /admin'][0], admin);
   assert.equal(routes['GET /admin/fitment'][0], admin);
+  assert.equal(routes['POST /admin/fitment/:id/confirm'][0], admin);
+  const sent = response();
+  await routes['POST /admin/fitment/:id/confirm'][1]({ params: { id: 'a'.repeat(64) } }, sent, next);
+  assert.deepEqual(confirmed, ['a'.repeat(64)]);
+  assert.equal(sent.body.status, 'resolved');
   const report = response();
   await routes['GET /admin'][1]({ query: { days: '90' } }, report, next);
   assert.equal(report.body.days, 90);

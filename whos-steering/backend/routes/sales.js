@@ -67,8 +67,17 @@ router.get('/admin/fitment',adminRequired,wrap(async(req,res)=>{
   const count=await pool.query(`SELECT count(*) AS total FROM sales_leads WHERE ${where}`,params);
   const total=Number(count.rows[0].total);
   const direction=sort==='newest'?'DESC':'ASC';
-  const rows=await pool.query(`SELECT id,email,payload,created_at,status FROM sales_leads WHERE ${where} ORDER BY created_at ${direction},id ${direction} LIMIT 25 OFFSET $${params.length+1}`,[...params,(page-1)*25]);
+  const rows=await pool.query(`SELECT id,email,payload,created_at,status,last_sent_at AS confirmation_sent_at FROM sales_leads WHERE ${where} ORDER BY created_at ${direction},id ${direction} LIMIT 25 OFFSET $${params.length+1}`,[...params,(page-1)*25]);
   res.set('Cache-Control','no-store').json({leads:rows.rows,total,page,hasMore:page*25<total});
+}));
+router.post('/admin/fitment/:id/confirm',adminRequired,wrap(async(req,res)=>{
+  if (!token.test(req.params.id)) return res.status(404).json({error:'Fitment request not found.'});
+  try {
+    res.json(await sales.confirmFitment(req.params.id));
+  } catch (error) {
+    if (error.status === 502) return res.status(502).json({error:error.message});
+    throw error;
+  }
 }));
 router.patch('/admin/:id',adminRequired,wrap(async(req,res)=>{
   if(!['open','resolved'].includes(req.body.status))return res.status(400).json({error:'Invalid status.'});
