@@ -68,7 +68,7 @@ export function seoForRoute(pathname,search=''){
  }else if(pathname===THEMES_PATH||pathname===INSTALL_PATH){
   const install=pathname===INSTALL_PATH;
   title=install?'How to Install Your Audi 3G MMI Themes | Who’s Steering':'Audi 3G MMI Themes | Custom Audi MMI Interface | Who’s Steering';
-  description=install?'Install your Audi 3G MMI themes from an SD card: preparing the card, the restart keys for your model and what to wait for.':'18 custom Audi MMI interface themes for the 3G MMI in the 6, 7 and 8 series, with your own model and color. See every theme and check your car.';
+  description=install?'Install your Audi 3G MMI themes from an SD card: preparing the card, the restart keys for your model and what to wait for.':'18 custom Audi MMI themes for the 2012–2015 A6, S6, RS6, A7, S7 and RS7 and the 2011–2018 A8 and S8. See every theme and check your car.';
   schema.push({'@type':'WebPage',name:title,url:canonicalUrl(path),description});
   crumbs.push({name:'Store',path:'/catalog'},{name:'Audi 3G MMI Themes',path:THEMES_PATH});
   if(install)crumbs.push({name:'Install steps',path:INSTALL_PATH});
