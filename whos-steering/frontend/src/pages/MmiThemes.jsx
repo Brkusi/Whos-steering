@@ -363,7 +363,7 @@ export default function MmiThemes() {
       <PhotoGuide />
       <GoldUpgrade />
       <section id="install"><h2>Set up your <b>SD card</b></h2>
-        <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong> with a <strong>Master Boot Record (MBR)</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, check MBR in Disk Management.</p>
+        <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, use File Explorer.</p>
         <p><a href="https://www.google.com/search?q=full+size+16GB+32GB+SDHC+SD+memory+card+near+me" target="_blank" rel="noopener noreferrer">Find the right SD card near me ↗</a></p>
         <ol>
           <li>Download the theme from <Link to="/account">your account</Link> and unzip it. The restore card file is there as well. Put it on a second card, never on the same one.</li>
