@@ -15,6 +15,7 @@ const PROMO_CODES = Object.freeze({
     code: 'complaints',
     percentOff: 10,
     label: '10% OFF',
+    scope: 'all', // also the MMI packages, which other general codes leave out
   },
 });
 
@@ -176,6 +177,7 @@ router.post('/validate-promo', async (req, res) => {
     code: promo.code,
     percentOff: promo.percentOff,
     label: promo.label,
+    scope: promo.scope,
   });
 });
 
@@ -463,8 +465,9 @@ router.post('/create-intent', async (req, res) => {
 
     const subtotalCents = totalCents;
     const themeCents = savedConfigs.reduce((sum, line) => sum + (line.themeLine ? line.amountCents : 0), 0);
+    const discountedCents = mmiPromo ? themeCents : promo?.scope === 'all' ? subtotalCents : subtotalCents - themeCents;
     const discountCents = promo
-      ? Math.round((mmiPromo ? themeCents : subtotalCents - themeCents) * (promo.percentOff / 100))
+      ? Math.round(discountedCents * (promo.percentOff / 100))
       : 0;
 
     totalCents = Math.max(0, subtotalCents - discountCents);

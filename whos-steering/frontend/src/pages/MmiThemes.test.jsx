@@ -130,7 +130,17 @@ test('checkout asks for an account, then for the VIN, and never stores the VIN',
   expect(host.querySelector('#checkout-address1')).toBeNull();
   expect(host.querySelector('#checkout-email').readOnly).toBe(true);
   expect(host.textContent).toContain('$79.99');
-  expect(host.querySelector('input[aria-label="Promo code"]')).not.toBeNull();
+  const code = host.querySelector('input[aria-label="Promo code"]');
+  const apply = async (name, scope) => {
+    answers['/api/checkout/validate-promo'] = { valid: true, code: name, percentOff: 10, scope };
+    type(code, name);
+    await act(async () => [...host.querySelectorAll('button')].find(item => item.textContent === 'APPLY').click());
+  };
+  await apply('safe');
+  expect(host.textContent).toContain('does not apply to MMI packages');
+  expect(host.textContent).not.toContain('$71.99');
+  await apply('complaints', 'all');
+  expect(host.textContent).toContain('$71.99');
 
   type(host.querySelector('#checkout-name'), 'Test Driver');
   const pay = [...host.querySelectorAll('button')].find(item => item.textContent.startsWith('Continue to payment'));

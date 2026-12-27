@@ -54,7 +54,7 @@ A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kep
 | Prebuilt SD card | +$34.99 | Optional, free shipping within the contiguous U.S. |
 | Restore card | +$24.99 | Optional, free shipping within the contiguous U.S., for any package |
 
-Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The server uses the same file. General promo codes do not apply. The single-use MMI codes do (table `mmi_promo_codes`, only their hashes are stored): each is good for one paid order, on the MMI packages, upgrades and cards in the cart. The same customer can try again with it if a payment was never made.
+Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`. The server uses the same file. Of the general promo codes, only `complaints` (10%) applies. The single-use MMI codes do (table `mmi_promo_codes`, only their hashes are stored): each is good for one paid order, on the MMI packages, upgrades and cards in the cart. The same customer can try again with it if a payment was never made.
 
 - Platinum buyers send the photos in their account after paying. For an upgrade or an update they send them before paying.
 - Admin shows the photos as links that work for 10 minutes. "Ask the customer" emails them when a photo has to be replaced.

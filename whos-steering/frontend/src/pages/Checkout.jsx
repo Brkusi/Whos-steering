@@ -222,9 +222,8 @@ export default function Checkout() {
   }, [user]);
 
   const themeTotal = themeItems.reduce((sum, item) => sum + item.price, 0);
-  const promoDiscount = appliedPromo
-    ? (appliedPromo.scope === 'mmi' ? themeTotal : total - themeTotal) * (appliedPromo.percentOff / 100)
-    : 0;
+  const discounted = { mmi: themeTotal, all: total }[appliedPromo?.scope] ?? total - themeTotal;
+  const promoDiscount = appliedPromo ? discounted * (appliedPromo.percentOff / 100) : 0;
 
   const displayedTotal = Math.max(0, total - promoDiscount);
 
@@ -252,9 +251,9 @@ export default function Checkout() {
         return;
       }
 
-      if ((result.scope === 'mmi' && !hasThemes) || (result.scope !== 'mmi' && mmiOnly)) {
+      if ((result.scope === 'mmi' && !hasThemes) || (!result.scope && mmiOnly)) {
         setAppliedPromo(null);
-        setPromoMessage(result.scope === 'mmi' ? 'This promo code requires an Audi MMI item.' : 'Enter an Audi MMI promo code.');
+        setPromoMessage(result.scope === 'mmi' ? 'This promo code requires an Audi MMI item.' : 'This promo code does not apply to MMI packages.');
         return;
       }
       setAppliedPromo({
