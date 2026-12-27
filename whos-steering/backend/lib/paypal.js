@@ -100,6 +100,12 @@ function verifiedCapture(order, payment) {
   return capture;
 }
 async function captureOrder(client, payment) {
+  // Closed because the customer started again with the same single-use code.
+  const { rows: [current] } = await client.query('SELECT status FROM payments WHERE id=$1', [payment.id]);
+  if (current?.status === 'canceled') {
+    const { rows } = await client.query('SELECT status,total FROM orders WHERE id=$1', [payment.order_id]);
+    return { paymentStatus: 'canceled', orderStatus: rows[0].status, total: rows[0].total, paid: false };
+  }
   let order = await request(`/v2/checkout/orders/${payment.paypal_order_id}`);
   let capture = verifiedCapture(order, payment);
   if (!capture && order.status === 'APPROVED') {

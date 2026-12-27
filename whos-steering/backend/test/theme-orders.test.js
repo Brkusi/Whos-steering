@@ -110,6 +110,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
         return intent;
       },
       retrieve: async id => intents.get(id),
+      cancel: async id => Object.assign(intents.get(id), { status: 'canceled' }),
     },
     refunds: { create: async () => ({ id: `re_${++refunds}`, amount: 1, status: 'succeeded' }) },
   }));
@@ -609,7 +610,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await act(item.id, 'start')).status, 409);
   });
 
-  await t.test('MMI code discounts only MMI and can start only one payment', async () => {
+  await t.test('MMI code discounts only MMI and can be paid only once', async () => {
     const code = 'mmi50-0123456789abcdef';
     const hash = require('node:crypto').createHash('sha256').update(code).digest('hex');
     await pool.query('INSERT INTO mmi_promo_codes (code_hash, percent_off) VALUES ($1, 50)', [hash]);
@@ -624,12 +625,33 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
       checkout(buyer, [kit, line()], { promoCode: code }),
       checkout(buyer, [kit, line()], { promoCode: code }),
     ]);
-    assert.deepEqual(attempts.map(result => result.status).sort(), [200, 409]);
-    const { body: order } = attempts.find(result => result.status === 200);
+    assert.deepEqual(attempts.map(result => result.status), [200, 200]);
+    const withCode = () => [...intents.values()].filter(intent => intent.metadata.promoCode === 'mmi-single-use');
+    assert.deepEqual(withCode().map(intent => intent.status).sort(), ['canceled', 'requires_payment_method']);
+    const { body: order } = attempts[0];
     assert.equal(order.discount, '40.00');
     assert.equal(Number(order.amount), Number(plain.body.amount) + 39.99);
     assert.equal([...intents.values()].at(-1).metadata.promoCode, 'mmi-single-use');
+
+    // Someone else can't take over a code whose payment has started.
+    assert.equal((await call('POST', '/api/checkout/validate-promo', stranger, { code })).body.valid, false);
+    assert.equal((await checkout(stranger, [line()], { promoCode: code })).status, 409);
+
+    // A payment that was never made gives the code back, also after PayPal, and the closed one can't be captured.
+    const viaPaypal = await checkout(buyer, [line()], { promoCode: code, provider: 'paypal' });
+    assert.equal(viaPaypal.status, 200);
+    assert.equal(withCode().filter(intent => intent.status !== 'canceled').length, 0);
+    assert.equal((await call('POST', '/api/checkout/validate-promo', buyer, { code })).body.valid, true);
+    const last = await checkout(buyer, [line()], { promoCode: code });
+    assert.equal(last.status, 200);
+    const closed = await call('POST', '/api/paypal/capture', null, { orderId: viaPaypal.body.orderId, checkoutToken: viaPaypal.body.checkoutToken });
+    assert.equal(closed.body.paid, false);
+    assert.equal(closed.body.paymentStatus, 'canceled');
+
+    const intent = [...intents.values()].at(-1);
+    await webhook(intent.id);
     assert.equal((await call('POST', '/api/checkout/validate-promo', buyer, { code })).body.valid, false);
+    assert.equal((await checkout(buyer, [line()], { promoCode: code })).status, 409);
   });
 
   await t.test('other products still check out as a guest', async () => {

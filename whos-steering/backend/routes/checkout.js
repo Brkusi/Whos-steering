@@ -45,6 +45,33 @@ function getPromo(value) {
 const isMmiPromo = code => /^mmi(?:20|50)-[0-9a-f]{16}$/.test(code);
 const hashPromo = code => require('node:crypto').createHash('sha256').update(code).digest('hex');
 
+function customerIdOf(req) {
+  const authHeader = req.headers.authorization || '';
+  if (!authHeader.startsWith('Bearer ')) return null;
+  try {
+    return require('jsonwebtoken').verify(authHeader.slice(7), process.env.JWT_SECRET).id;
+  } catch { return null; }
+}
+
+// A single-use code belongs to the order whose payment it started. If that payment was never made,
+// the same customer can use the code again: the old payment is closed first, so only one can go through.
+async function releaseMmiPromo(client, stripe, orderId, customerId) {
+  const { rows: [order] } = await client.query('SELECT status, customer_id FROM orders WHERE id = $1 FOR UPDATE', [orderId]);
+  if (!customerId || order.status !== 'pending' || order.customer_id !== customerId) return false;
+  const { rows: payments } = await client.query('SELECT * FROM payments WHERE order_id = $1', [orderId]);
+  for (const payment of payments) {
+    if (['succeeded', 'processing'].includes(payment.status)) return false;
+    if (payment.stripe_payment_intent) {
+      const { status } = await stripe.paymentIntents.retrieve(payment.stripe_payment_intent);
+      if (['succeeded', 'processing'].includes(status)) return false;
+      if (status !== 'canceled') await stripe.paymentIntents.cancel(payment.stripe_payment_intent);
+    }
+    // lib/paypal.js never captures a payment with this status.
+    await client.query("UPDATE payments SET status = 'canceled', updated_at = NOW() WHERE id = $1", [payment.id]);
+  }
+  return true;
+}
+
 function validateRequiredColors(cfg) {
   if (cfg.productType === 'airbag-cover') return [];
   if (cfg.paddleShifters === 'Urus Style' && cfg.brand !== 'AUDI') return ['Urus Style paddles are Audi-only'];
@@ -127,8 +154,9 @@ router.post('/validate-promo', async (req, res) => {
     try {
       await require('../lib/theme-orders').initialize();
       const { rows: [available] } = await pool.query(
-        'SELECT percent_off FROM mmi_promo_codes WHERE code_hash = $1 AND order_id IS NULL',
-        [hashPromo(code)]
+        `SELECT m.percent_off FROM mmi_promo_codes m LEFT JOIN orders o ON o.id = m.order_id
+         WHERE m.code_hash = $1 AND (m.order_id IS NULL OR (o.status = 'pending' AND o.customer_id = $2))`,
+        [hashPromo(code), customerIdOf(req)]
       );
       if (!available) return res.json({ valid: false, error: 'That MMI promo code is unavailable.' });
       return res.json({ valid: true, code, percentOff: available.percent_off, scope: 'mmi' });
@@ -307,27 +335,19 @@ router.post('/create-intent', async (req, res) => {
   try {
     await client.query('BEGIN');
 
+    // Resolve customer ID from JWT if logged in
+    const customerId = customerIdOf(req);
+
     if (mmiPromo) {
       const { rows: [available] } = await client.query(
-        'SELECT percent_off FROM mmi_promo_codes WHERE code_hash = $1 AND order_id IS NULL FOR UPDATE',
+        'SELECT percent_off, order_id FROM mmi_promo_codes WHERE code_hash = $1 FOR UPDATE',
         [hashPromo(normalizedPromoCode)]
       );
-      if (!available) {
+      if (!available || (available.order_id && !await releaseMmiPromo(client, stripe, available.order_id, customerId))) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'That MMI promo code is unavailable.' });
       }
       promo = { code: normalizedPromoCode, percentOff: available.percent_off };
-    }
-
-    // Resolve customer ID from JWT if logged in
-    let customerId = null;
-    const authHeader = req.headers.authorization || '';
-    if (authHeader.startsWith('Bearer ')) {
-      try {
-        const jwt = require('jsonwebtoken');
-        const decoded = jwt.verify(authHeader.slice(7), process.env.JWT_SECRET);
-        customerId = decoded.id;
-      } catch {}
     }
 
     let totalCents = 0;
