@@ -214,7 +214,7 @@ function Fit({ build, set, platinum }) {
     <div className="mmi-two">
       <div><label>VIN <span className="mmi-required" aria-hidden="true">*</span><input id="mmi-vin" aria-required="true" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="17-character VIN" value={build.vin} onChange={event => set('vin', event.target.value.toUpperCase())} /></label>
         <p className={result && !result.ok ? 'mmi-hint wrong' : 'mmi-hint'} role="status">{result?.text || 'We lock your files to this VIN. You confirm it again at checkout.'}</p></div>
-      <div>
+      <div><label>MMI software version (optional)<input id="mmi-version" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={60} placeholder="HN+R_US_AU_P0609" value={build.mmiVersion} onChange={event => set('mmiVersion', event.target.value.toUpperCase())} /></label>
         <label className="mmi-check"><input id="mmi-factory" type="checkbox" aria-required="true" checked={build.factorySoftware} onChange={event => set('factorySoftware', event.target.checked)} /> <span>My MMI runs unmodified factory software. <span className="mmi-required" aria-hidden="true">*</span></span></label></div>
     </div>
     <h4 id="supported">What we support</h4>
@@ -247,7 +247,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
   const navigate = useNavigate();
   const submitted = useRef(false);
   const [reviewAttempted, setReviewAttempted] = useState(false);
-  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, factorySoftware: build.factorySoftware };
+  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: build.mmiVersion.trim(), factorySoftware: build.factorySoftware };
   const product = themeProduct(config);
   const vin = checkVin(build.vin, build.car);
   const missing = [
@@ -313,7 +313,7 @@ export default function MmiThemes() {
   const [tier, setTier] = useState('gold');
   const [cards, setCards] = useState({ sdCard: false, restoreCard: false });
   // The VIN stays here and in memory for the checkout, never in the cart.
-  const [build, setBuild] = useState({ car: '', color: '', optics: THEME_OPTIONS.optics[0], vin: '', factorySoftware: false });
+  const [build, setBuild] = useState({ car: '', color: '', optics: THEME_OPTIONS.optics[0], vin: '', mmiVersion: '', factorySoftware: false });
   useEffect(() => {
     setTestSite(isTestSite());
     apiFetch('/api/theme-orders/offer').then(setOffer, () => setOffer({ open: false }));

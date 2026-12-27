@@ -71,7 +71,7 @@ One zip for every customer, not locked to a VIN. Upload it once under Admin, The
 
 ## Before sales can open
 
-The supported cars are in `frontend/src/lib/mmiFit.js`. The order form does not ask for the MMI software version: the customer confirms unmodified factory software, and the page and the saved Admin text show which versions we support.
+The supported cars are in `frontend/src/lib/mmiFit.js`. The order form has an optional box for the MMI software version, shown on the order in Admin and never checked. The customer confirms unmodified factory software, and the page and the saved Admin text show which versions we support.
 
 The refund rule and the MMI software text come from `frontend/src/lib/mmiRules.js`. Admin starts with them filled in, and the refund page shows the same rule. A change in Admin does not change the refund page.
 

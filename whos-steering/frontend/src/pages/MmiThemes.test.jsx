@@ -46,7 +46,7 @@ function type(input, value) {
 }
 const button = text => [...host.querySelectorAll('button')].find(item => item.textContent === text);
 
-const PICK = { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics', factorySoftware: true };
+const PICK = { productType: 'mmi-theme', car: 's8-plus', color: 'Daytona Gray', optics: 'Black optics', mmiVersion: 'HN+R_US_AU_P0609', factorySoftware: true };
 
 test('shows all 18 themes for each example car and nothing to buy while sales are closed', async () => {
   await mount(<MmiThemes />);
@@ -83,7 +83,7 @@ test('Platinum starts at package selection and continues directly to checkout wi
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4G0BN000000');
   expect(host.textContent).toContain('A6, S6, RS6, A7, S7 and RS7 from 2012 to 2015');
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
-  expect(host.querySelector('#mmi-version')).toBeNull();
+  type(host.querySelector('#mmi-version'), 'hn+r_us_au_p0609 ');
   expect(host.textContent).toContain('Older versions like P0358, P0487 and P0532');
   act(() => host.querySelector('#mmi-factory').click());
   const [buyPlatinum, buyGold] = host.querySelectorAll('.mmi-buy-options .mmi-start');

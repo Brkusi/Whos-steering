@@ -319,6 +319,15 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.doesNotMatch(JSON.stringify((await call('GET', `/api/orders/${item.orderId}`, buyer)).body), new RegExp(VIN));
   });
 
+  await t.test('the MMI version is optional, any text is kept and only admin sees it', async () => {
+    for (const [mmiVersion, shown] of [[undefined, null], ['', null], ['<HN+R_CN_AU_P0400>', 'HN+R_CN_AU_P0400']]) {
+      const [order] = await buy(line({ config: { ...PICK, mmiVersion } }));
+      const { body } = await call('GET', '/api/theme-orders/admin/orders', admin);
+      assert.equal(body.find(row => row.id === order.id).mmiVersion, shown);
+      await pool.query('DELETE FROM theme_orders WHERE id=$1', [order.id]);
+    }
+  });
+
   await t.test('upload, confirm, download, replace and refund', async () => {
     const [item] = await buy();
     const download = (token = buyer) => call('POST', `/api/theme-orders/${item.id}/download`, token);
