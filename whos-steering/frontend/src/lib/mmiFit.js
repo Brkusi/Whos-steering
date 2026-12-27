@@ -1,5 +1,4 @@
 import options from './mmiThemeOptions.json';
-import { PREFIXES, PROVEN } from './mmiVersion';
 import { isAudiVin, normalizeVin } from './vin';
 
 // The Audis we support, on the page and in the VIN check.
@@ -7,11 +6,6 @@ export const SUPPORTED = [
   { chassis: 'C7', from: 2012, to: 2015, models: 'A6, S6, RS6, A7, S7 and RS7' },
   { chassis: 'D4', from: 2011, to: 2018, models: 'A8 and S8' },
 ];
-
-export const MMI_VERSIONS = PREFIXES.map(prefix => ({
-  label: prefix.includes('US') ? 'North America · US' : 'Europe · EU',
-  versions: [...PROVEN, 'P0566', 'P0609', 'P0942', 'K0783', 'K0814', 'K0900', 'K0942'].map(release => `${prefix}${release}`),
-}));
 
 const PLATFORMS = { FC: 'C7', '4G': 'C7', FD: 'D4', '4H': 'D4' };
 const YEARS = 'ABCDEFGHJK';

@@ -177,7 +177,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     });
     return { status: response.status, body: await response.json() };
   }
-  const PICK = { productType: 'mmi-theme', tier: 'gold', car: 'a6', color: 'Mythos Black', optics: 'Black optics', mmiVersion: 'HN+R_US_AU_P0609', factorySoftware: true };
+  const PICK = { productType: 'mmi-theme', tier: 'gold', car: 'a6', color: 'Mythos Black', optics: 'Black optics', factorySoftware: true };
   const line = (changes = {}) => ({
     name: 'Theme', price: 79.99, quantity: 1, config: { ...PICK },
     vin: VIN, vinRepeat: VIN, vinConfirmed: true, ...changes,
@@ -227,7 +227,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
   await t.test('the server refuses bad VINs, guests, old prices and unknown cars', async () => {
     assert.equal((await checkout(null, [line()])).status, 401);
     for (const bad of [{ vin: 'WAU123', vinRepeat: 'WAU123' }, { vinRepeat: OTHER_VIN }, { vinConfirmed: false }, { vin: undefined }, { quantity: 2 },
-      { config: { ...PICK, car: 'q7' } }, { config: { ...PICK, tier: 'free' } }, { config: { ...PICK, mmiVersion: 'MHI2_ER_AU_P1' } }, { config: { ...PICK, mmiVersion: 'HN+R_CN_AU_P0609' } }, { config: { ...PICK, mmiVersion: 'HN+R_US_AU_P0400' } }, { config: { ...PICK, mmiVersion: 'HN+R_US_AU_K1511_R' } }, { config: { ...PICK, factorySoftware: false } }]) {
+      { config: { ...PICK, car: 'q7' } }, { config: { ...PICK, tier: 'free' } }, { config: { ...PICK, factorySoftware: false } }]) {
       assert.equal((await checkout(buyer, [line(bad)])).status, 400);
     }
     assert.equal((await checkout(buyer, [line({ price: 1 })])).status, 409);
@@ -663,12 +663,4 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     await webhook(`pi_${intents.size}`);
     assert.equal((await pool.query('SELECT status FROM orders WHERE id=$1', [result.body.orderId])).rows[0].status, 'paid');
   });
-});
-
-test('MMI software: two regions, P0566 or K0566 and newer, and three older versions', () => {
-  const { checkVersion } = require('../../frontend/src/lib/mmiVersion');
-  const good = ['HN+R_US_AU_P0566', 'HN+R_EU_AU_K0566', 'HN+R_EU_AU_K0942', 'HN+R_US_AU_P0358', 'HN+R_EU_AU_P0487', ' hn+r_us_au_p0532 '];
-  const bad = ['HN+R_US_AU_P0565', 'HN+R_EU_AU_K0358', 'HN+R_CN_AU_P0609', 'HN+_US_AU_P0609', 'MHI2_US_AU57x_P3237', 'HN+R_US_AU_K1511_R', 'P0609'];
-  assert.deepEqual(good.filter(version => !checkVersion(version).ok), []);
-  assert.deepEqual(bad.filter(version => checkVersion(version).ok), []);
 });

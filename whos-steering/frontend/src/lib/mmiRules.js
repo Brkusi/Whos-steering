@@ -19,7 +19,7 @@ Write to service@whossteering.com from the email address you ordered with, and i
 // Names only what does not work. BRIAN does not want a claim about every HN+R unit on the site.
 export const MMI_SOFTWARE_RULE = `2012–2015 A6, S6, RS6, A7, S7 and RS7 (C7), or 2011–2018 A8 and S8 (D4).
 The factory MMI 3G+ with a software version that starts with HN+R_US_AU_ or HN+R_EU_AU_. Modified software, MIB2, MHI2, 3G Basic and 3G High are not supported.
-P0358, P0487 and P0532 are proven to work. If yours is another version older than P0566 or K0566, ask us before you buy. Older software can have trouble with the install, so we may need to run a test first.
+Older versions like P0358, P0487 and P0532 are proven to work. If yours is another version older than P0566 or K0566, ask us before you buy. Older software can have trouble with the install, so we may need to run a test first.
 Not sure? Before you buy, email a photo of your Version information screen to service@whossteering.com and we check it for you.`;
 
 // How long a Gold order takes. The email in backend/lib/theme-orders.js says the same.

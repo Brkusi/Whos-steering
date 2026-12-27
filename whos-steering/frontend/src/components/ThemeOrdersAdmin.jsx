@@ -162,7 +162,7 @@ function ThemeAdminOrder({ order, onChanged }) {
     <p>{STATES[order.state] || order.state}{order.downloadsStopped && ', downloads stopped'}. Shop order {order.shopOrder}, {new Date(order.createdAt).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}, {order.email}</p>
     <p><span className="theme-admin-vin">{order.vin}</span></p>
     {order.vinWarning && <p>The check digit of this VIN does not match. That can be normal for cars from outside North America.</p>}
-    <p>MMI software: {order.mmiVersion || 'not given'}</p>
+    {order.mmiVersion && <p>MMI software: {order.mmiVersion}</p>}
     {(order.sdCard || order.restoreCard) && <div className="theme-admin-alert"><strong>Ship: {[order.sdCard && 'prebuilt SD card', order.restoreCard && 'restore card'].filter(Boolean).join(' and ')}</strong><p>The address and tracking are under Orders, shop order {order.shopOrder}. Set it to shipped there.</p></div>}
     {order.tier === 'gold' ? <p>Theme zip to pack: {order.carZip}</p> : order.hasPhotos ? <div className="theme-admin-alert"><strong>{order.updates ? `New artwork for the owner of ${order.updates}` : 'Artwork from the customer’s photos'}</strong>
       <p>{order.note ? `The customer wrote: ${order.note}` : 'The customer left no note.'}</p>
