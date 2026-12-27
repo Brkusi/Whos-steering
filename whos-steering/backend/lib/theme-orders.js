@@ -7,6 +7,7 @@ const { SITE, escapeHtml, emailHeading, emailButton, emailOrderNumber } = requir
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
+const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
 const { registerMmiPromos } = require('./mmi-promos');
 
@@ -102,7 +103,7 @@ async function prepareCheckout(authorization, cartItems) {
     }
     if ((item.quantity ?? 1) !== 1) throw reject(400, 'Add one theme package for each car.');
     if (item.config.factorySoftware !== true) throw reject(400, 'Confirm that your MMI runs unmodified factory software.');
-    lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, vin: readVin(item) });
+    lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, mmiVersion: sanitizeText(item.config.mmiVersion, 60) || null, vin: readVin(item) });
   }
   return { email: customer.email, lines };
 }
