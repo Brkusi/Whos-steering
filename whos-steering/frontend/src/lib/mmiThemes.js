@@ -54,4 +54,5 @@ export const orderImage = ({ car, color, optics }) => `/mmi-themes/orders/${[car
 export const bootImage = ({ car, color, optics }) => `/mmi-themes/boot/${[car, color, optics].map(part => part.toLowerCase().replace(/ /g, '-')).join('/')}.webp`;
 export const themeCar = id => options.cars.find(car => car.id === id);
 export const themeMoney = cents => `$${(cents / 100).toFixed(2)}`;
-export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.years})`;
+// `years` names the file on the company PC. `fits` is there when we support more years than that.
+export const orderedCarName = car => `${car.label} (${car.chassis}, ${car.fits || car.years})`;

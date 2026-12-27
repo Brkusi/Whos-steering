@@ -6,6 +6,7 @@ const { mailReady, sendEmail } = require('./mail');
 const { SITE, escapeHtml, emailHeading, emailButton, emailOrderNumber } = require('./email-theme');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
+const { checkVersion } = require('../../frontend/src/lib/mmiVersion');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
 const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
@@ -14,11 +15,9 @@ const { registerMmiPromos } = require('./mmi-promos');
 const PAID_STATUSES = ['paid', 'in_build', 'quality_check', 'shipped', 'delivered'];
 const reject = (status, message) => Object.assign(new Error(message), { status });
 const isThemeItem = item => isThemeType(item?.config?.productType);
-// The software versions and head units the package cannot run on.
-const UNSUPPORTED = /MHI2|MIB2|1511_R|1512_R|MJAN|CLUSTER|SPEEDO/i;
 const carLabel = id => {
   const car = options.cars.find(option => option.id === id);
-  return `Audi ${car.label} ${car.years}`;
+  return `Audi ${car.label} ${car.fits || car.years}`;
 };
 // The name of the theme zip on the company PC.
 const carZip = line => {
@@ -106,7 +105,8 @@ async function prepareCheckout(authorization, cartItems) {
     if ((item.quantity ?? 1) !== 1) throw reject(400, 'Add one theme package for each car.');
     const mmiVersion = sanitizeText(item.config.mmiVersion, 60);
     if (!mmiVersion || item.config.factorySoftware !== true) throw reject(400, 'Choose your MMI software version again and confirm that it is the factory software.');
-    if (UNSUPPORTED.test(mmiVersion)) throw reject(400, 'This MMI software is not supported.');
+    const { ok, text } = checkVersion(mmiVersion);
+    if (!ok) throw reject(400, text);
     lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, mmiVersion, vin: readVin(item) });
   }
   return { email: customer.email, lines };

@@ -80,7 +80,14 @@ test('Platinum starts at package selection and continues directly to checkout wi
   expect(host.querySelector('.mmi-car img').getAttribute('src')).toBe('/mmi-themes/cars/s8-plus/daytona-gray/black-optics.webp');
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4G0EN000000');
   expect(host.textContent).toContain('does not match the model');
+  type(host.querySelector('#mmi-vin'), 'WAUZZZ4G0BN000000');
+  expect(host.textContent).toContain('A6, S6, RS6, A7, S7 and RS7 from 2012 to 2015');
   type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
+  type(host.querySelector('#mmi-version'), 'other');
+  for (const [version, answer] of [['HN+R_CN_AU_P0609', 'only support versions that start with'], ['HN+R_EU_AU_K0257', 'may need to run a test'], ['HN+R_EU_AU_K0757', 'We support this version']]) {
+    type(host.querySelector('#mmi-other-version'), version);
+    expect(host.textContent).toContain(answer);
+  }
   type(host.querySelector('#mmi-version'), 'HN+R_US_AU_P0609');
   act(() => host.querySelector('#mmi-factory').click());
   const [buyPlatinum, buyGold] = host.querySelectorAll('.mmi-buy-options .mmi-start');

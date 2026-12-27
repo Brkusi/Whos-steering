@@ -10,7 +10,8 @@ import { checkedVin } from '../components/ThemeVinFields';
 import { useMotion } from '../lib/motion';
 import { useHashScroll } from '../lib/useHashScroll';
 import { CONFIRMED_IN_CAR, isTestSite, originalScreensReady } from '../lib/mmiThemeSettings';
-import { MMI_VERSIONS, checkVin } from '../lib/mmiFit';
+import { MMI_VERSIONS, SUPPORTED, checkVin } from '../lib/mmiFit';
+import { checkVersion } from '../lib/mmiVersion';
 import { GOLD_WAIT } from '../lib/mmiRules';
 import { themeProduct } from '../lib/mmiThemePrice';
 import {
@@ -192,7 +193,10 @@ function BootScreen({ build, platinum }) {
   </figure>;
 }
 
+const versionOf = build => (build.version === 'other' ? build.otherVersion : build.version);
+
 function Fit({ build, set, platinum }) {
+  const software = build.version === 'other' ? checkVersion(build.otherVersion) : null;
   const result = checkVin(build.vin, build.car);
   const ready = build.car && build.color;
   const name = ready && `Audi ${themeCar(build.car).label} · ${build.color} · ${build.optics}`;
@@ -214,14 +218,19 @@ function Fit({ build, set, platinum }) {
     <div className="mmi-two">
       <div><label>VIN <span className="mmi-required" aria-hidden="true">*</span><input id="mmi-vin" aria-required="true" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={24} placeholder="17-character VIN" value={build.vin} onChange={event => set('vin', event.target.value.toUpperCase())} /></label>
         <p className={result && !result.ok ? 'mmi-hint wrong' : 'mmi-hint'} role="status">{result?.text || 'We lock your files to this VIN. You confirm it again at checkout.'}</p></div>
-      <div><label>MMI software version <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-version" aria-required="true" value={build.version} onChange={event => set('version', event.target.value)}><option value="">Choose the version shown on your MMI</option>{MMI_VERSIONS.map(group => <optgroup key={group.region} label={group.label}>{group.versions.map(version => <option key={version}>{version}</option>)}</optgroup>)}<option value="other">My version is not in this list</option></select></label>
-        {build.version === 'other' && <p className="mmi-hint wrong">Please <a href="#check-your-car">ask us to check your car</a> before you buy.</p>}
+      <div><label>MMI software version <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-version" aria-required="true" value={build.version} onChange={event => set('version', event.target.value)}><option value="">Choose the version shown on your MMI</option>{MMI_VERSIONS.map(group => <optgroup key={group.label} label={group.label}>{group.versions.map(version => <option key={version}>{version}</option>)}</optgroup>)}<option value="other">My version is not in this list</option></select></label>
+        {build.version === 'other' && <><label>Your version<input id="mmi-other-version" autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={60} placeholder="HN+R_US_AU_P0609" value={build.otherVersion} onChange={event => set('otherVersion', event.target.value.toUpperCase())} /></label>
+          <p className={software && !software.ok ? 'mmi-hint wrong' : 'mmi-hint'} role="status">{!software ? 'Type the first line of the Version information screen.' : software.ok ? 'We support this version.' : <>{software.text} <a href="#check-your-car">Ask us to check your car</a>.</>}</p></>}
         <label className="mmi-check"><input id="mmi-factory" type="checkbox" aria-required="true" checked={build.factorySoftware} onChange={event => set('factorySoftware', event.target.checked)} /> <span>My MMI runs unmodified factory software. <span className="mmi-required" aria-hidden="true">*</span></span></label></div>
     </div>
-    <details><summary>Model and year guide</summary><table><tbody>{THEME_OPTIONS.cars.map(car => <tr key={car.id}><td>{car.chassis}</td><td>{car.label}</td><td>{car.years}</td></tr>)}</tbody></table></details>
-    <details><summary>Head units, regions and exclusions</summary>
-      <p>If the first line starts with <strong>HN+R_US_AU_</strong> or <strong>HN+R_EU_AU_</strong>, you have the right head unit. Check your full software version above.</p>
-      <p>C7 cars from before the facelift only. Not supported: C7.5 from 2016, MHI2 and MIB2 systems, and all B8 and B8.5 cars (A4, S4, allroad, A5, S5, RS5, Q5, SQ5). Modified software, such as K1511_R, K1512_R, MJan and changed cluster or speedometer maps, is not supported either.</p>
+    <h4 id="supported">What we support</h4>
+    <table><tbody>{SUPPORTED.map(({ chassis, from, to, models }) => <tr key={chassis}><th scope="row">{models}</th><td>{from}–{to}</td><td>{chassis}</td></tr>)}</tbody></table>
+    <ul>
+      <li>Your software version has to start with <strong>HN+R_US_AU_</strong> or <strong>HN+R_EU_AU_</strong>. We do not support other regions.</li>
+      <li>P0358, P0487 and P0532 are proven to work. If you have another version older than <strong>P0566</strong> or <strong>K0566</strong>, <a href="#check-your-car">ask us before you buy</a>. Older software can have trouble with the install, so we may need to run a test first.</li>
+    </ul>
+    <details><summary>What does not work</summary>
+      <p>C7.5 cars from 2016, MHI2 and MIB2 systems, and all B8 and B8.5 cars (A4, S4, allroad, A5, S5, RS5, Q5, SQ5) are not supported. Modified software, such as K1511_R, K1512_R, MJan and changed cluster or speedometer maps, is not supported either.</p>
       <p>We developed and tested the software in our own Audi A6 C7 3.0T with the eight-speed automatic. The other models get the same themes with their own car pictures.</p>
     </details>
     <CheckYourCar />
@@ -244,14 +253,16 @@ function Purchase({ offer, build, tier, cards, setCards }) {
   const navigate = useNavigate();
   const submitted = useRef(false);
   const [reviewAttempted, setReviewAttempted] = useState(false);
-  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: build.version, factorySoftware: build.factorySoftware };
+  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: checkVersion(versionOf(build))?.version || '', factorySoftware: build.factorySoftware };
   const product = themeProduct(config);
   const vin = checkVin(build.vin, build.car);
   const missing = [
     ['mmi-car', 'Select your model.', build.car],
     ['mmi-color', 'Select your paint.', build.color],
     ['mmi-vin', 'Enter the VIN for your Audi.', vin?.ok],
-    ['mmi-version', 'Choose your factory MMI software version.', build.version && build.version !== 'other'],
+    build.version === 'other'
+      ? ['mmi-other-version', 'Enter a software version that we support.', config.mmiVersion]
+      : ['mmi-version', 'Choose your factory MMI software version.', config.mmiVersion],
     ['mmi-factory', 'Confirm you run unmodified factory software.', build.factorySoftware],
   ].find(([, , ready]) => !ready);
 
@@ -301,7 +312,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
 export function MmiThemesCard() {
   return <article className="catalog-accessory-card">
     <Link to={THEMES_PATH} className="catalog-accessory-media" aria-label="Explore the Audi 3G MMI themes"><img src={themeImage(FEATURED_THEMES[0])} alt={themeAlt(FEATURED_THEMES[0], 'home', 'black-a6')} loading="lazy" /><span className="catalog-accessory-label">AUDI</span></Link>
-    <div className="catalog-accessory-body"><h2><Link to={THEMES_PATH}>AUDI MMI 3G+ SOFTWARE</Link></h2><p className="catalog-accessory-meta">13 Audi models · 6, 7 and 8 series</p><p>18 switchable themes for the screen you already have. Choose Platinum to put your own car on it.</p><div className="catalog-accessory-tags"><span>18 THEMES</span><span>YOUR CAR, YOUR COLOR</span><span>SD CARD INSTALL</span></div><div className="catalog-accessory-price">From {themeMoney(THEME_OPTIONS.tiers.gold.priceCents)}</div><Link className="btn" to={THEMES_PATH}>VIEW DETAILS</Link></div>
+    <div className="catalog-accessory-body"><h2><Link to={THEMES_PATH}>AUDI MMI 3G+ SOFTWARE</Link></h2><p className="catalog-accessory-meta">A6 and A7 family 2012–2015 · A8 and S8 2011–2018</p><p>18 switchable themes for the screen you already have. Choose Platinum to put your own car on it.</p><div className="catalog-accessory-tags"><span>18 THEMES</span><span>YOUR CAR, YOUR COLOR</span><span>SD CARD INSTALL</span></div><div className="catalog-accessory-price">From {themeMoney(THEME_OPTIONS.tiers.gold.priceCents)}</div><Link className="btn" to={THEMES_PATH}>VIEW DETAILS</Link></div>
   </article>;
 }
 
@@ -311,7 +322,7 @@ export default function MmiThemes() {
   const [tier, setTier] = useState('gold');
   const [cards, setCards] = useState({ sdCard: false, restoreCard: false });
   // The VIN stays here and in memory for the checkout, never in the cart.
-  const [build, setBuild] = useState({ car: '', color: '', optics: THEME_OPTIONS.optics[0], vin: '', version: '', factorySoftware: false });
+  const [build, setBuild] = useState({ car: '', color: '', optics: THEME_OPTIONS.optics[0], vin: '', version: '', otherVersion: '', factorySoftware: false });
   useEffect(() => {
     setTestSite(isTestSite());
     apiFetch('/api/theme-orders/offer').then(setOffer, () => setOffer({ open: false }));
@@ -319,6 +330,7 @@ export default function MmiThemes() {
   useHashScroll(testSite);
   const set = (key, value) => setBuild(current => ({ ...current, [key]: value }));
   const questions = [
+    ['Will it work in my Audi?', <>We support {SUPPORTED.map(({ chassis, from, to, models }) => `the ${from}–${to} ${models} (${chassis})`).join(', and ')}. The MMI software version has to start with HN+R_US_AU_ or HN+R_EU_AU_. <a href="#supported">See what to do with older versions</a>.</>],
     ['Do I need a replacement screen?', 'No. The software uses your factory MMI display, rotary knob and buttons.'],
     ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed. Within 14 days of your order, we correct it at no charge.'],
     ['Can I get a refund?', <>Yes, if your MMI is not supported and you tell us within 14 days, before you install, or if the install does not finish and we cannot solve it. Once the software is installed in a supported car, the order is automatically ineligible. See <Link to="/refund-policy#mmi-software">the refund rules</Link>.</>],

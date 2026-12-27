@@ -128,6 +128,7 @@
 .mmi-check input { flex: none; width: 20px; height: 20px; margin-top: 2px; accent-color: gold; }
 #delivery h3:not(:first-of-type) { margin-top: 26px; }
 #fit > details:first-of-type { margin-top: 18px; }
+#supported { margin: 28px 0 6px; font-size: 20px; }
 .mmi-support { margin-top: 20px !important; }
 .mmi3g .mmi-hint { font-size: 16px; }
 .mmi3g .mmi-hint.wrong { color: #ffb3a2; }
