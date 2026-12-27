@@ -265,7 +265,7 @@ export default function Checkout() {
       });
       setPromoInput(result.code);
       setPromoMessage(result.scope === 'mmi'
-        ? `${result.percentOff}% off MMI items. This single-use code is reserved when your payment starts.`
+        ? `${result.percentOff}% off MMI items. This code works for one order.`
         : `${result.code.toUpperCase()} applied — ${result.percentOff}% off.`);
     } catch (err) {
       setAppliedPromo(null);
