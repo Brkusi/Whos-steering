@@ -19,6 +19,7 @@ test('checkout saves complete cover config and charges server amount, with promo
   if(name==='express')return {Router:()=>({post:(path,...handlers)=>routes[path]=handlers.at(-1),get(){}})};
   if(name==='../db/pool')return {connect:async()=>client};
   if(name==='../lib/security')return {};
+  if(name==='../lib/mmi-promos')return require('../lib/mmi-promos');
   if(name==='../lib/infiniti-airbag')return {airbagPriceCents};
   if(name==='stripe')return ()=>({paymentIntents:{create:async args=>{intent.push(args);return {id:'pi-test',client_secret:'test-only',status:'requires_payment_method'};}}});
   throw new Error('Unexpected dependency '+name);

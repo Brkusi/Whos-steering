@@ -22,6 +22,7 @@ test('checkout charges 100 kits at server price, stores correct quantity and rej
   if(name==='express')return {Router:()=>({post:(path,...handlers)=>routes[path]=handlers.at(-1),get(){}})};
   if(name==='../db/pool')return {connect:async()=>client};
   if(name==='../lib/security')return {};
+  if(name==='../lib/mmi-promos')return require('../lib/mmi-promos');
   if(name==='../lib/ambient-lighting')return {lightingPriceCents,validLightingQuantities};
   if(name==='../../frontend/src/lib/ambientLightingVariants.json')return variants;
   if(name==='../../frontend/src/lib/digitalClusterOffer.json')return require(name);

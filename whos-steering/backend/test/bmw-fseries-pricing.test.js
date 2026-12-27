@@ -9,6 +9,7 @@ function serverPrice(rules=[]){
       if(name==='express')return {Router:()=>({post(){},get(){}})};
       if(name==='../db/pool')return {query:async()=>({rows:rules})};
       if(name==='../lib/security')return {};
+      if(name==='../lib/mmi-promos')return require('../lib/mmi-promos');
       if(name==='stripe')return ()=>({});
       throw new Error('Unexpected dependency '+name);
     }

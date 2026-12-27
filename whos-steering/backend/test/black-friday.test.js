@@ -7,6 +7,7 @@ test('mixed checkout charges regular custom wheel, stock wheel and airbag prices
  if(name==='express')return {Router:()=>({post:(p,...h)=>routes[p]=h.at(-1),get(){}})};
  if(name==='../db/pool')return pool;
  if(name==='../lib/security')return {};
+ if(name==='../lib/mmi-promos')return require('../lib/mmi-promos');
  if(name==='../lib/preset-pricing')return require('../lib/preset-pricing');
  if(name==='../lib/infiniti-airbag')return require('../lib/infiniti-airbag');
  if(name==='stripe')return ()=>({paymentIntents:{create:async args=>{charged.push(args);return {id:'test-intent',client_secret:'test'};}}});

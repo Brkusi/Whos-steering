@@ -220,7 +220,7 @@ function Fit({ build, set, platinum }) {
     </div>
     <details><summary>Model and year guide</summary><table><tbody>{THEME_OPTIONS.cars.map(car => <tr key={car.id}><td>{car.chassis}</td><td>{car.label}</td><td>{car.years}</td></tr>)}</tbody></table></details>
     <details><summary>Head units, regions and exclusions</summary>
-      <p>It is made for the factory MMI 3G+ High. Look for HN+R_US_AU_ or HN+R_EU_AU_ in the first line.</p>
+      <p>If the first line starts with <strong>HN+R_US_AU_</strong> or <strong>HN+R_EU_AU_</strong>, you have the right head unit. Check your full software version above.</p>
       <p>C7 cars from before the facelift only. Not supported: C7.5 from 2016, MHI2 and MIB2 systems, and all B8 and B8.5 cars (A4, S4, allroad, A5, S5, RS5, Q5, SQ5). Modified software, such as K1511_R, K1512_R, MJan and changed cluster or speedometer maps, is not supported either.</p>
       <p>We developed and tested the software in our own Audi A6 C7 3.0T with the eight-speed automatic. The other models get the same themes with their own car pictures.</p>
     </details>

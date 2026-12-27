@@ -9,6 +9,7 @@ const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
 const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
+const { registerMmiPromos } = require('./mmi-promos');
 
 const PAID_STATUSES = ['paid', 'in_build', 'quality_check', 'shipped', 'delivered'];
 const reject = (status, message) => Object.assign(new Error(message), { status });
@@ -34,6 +35,7 @@ function initialize() {
     await transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(8391207)');
       for (const migration of migrations) await client.query(migration);
+      await registerMmiPromos(client);
     });
   })().catch(error => {
     initialization = null;

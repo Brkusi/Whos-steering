@@ -9,6 +9,7 @@ function checkoutRoutes(){
     if(name==='express')return {Router:()=>router};
     if(name==='../db/pool')return {connect:()=>{throw new Error('Unexpected database access');}};
     if(name==='../lib/security')return {safeHttpUrl:value=>value};
+    if(name==='../lib/mmi-promos')return require('../lib/mmi-promos');
     if(name==='stripe')return ()=>({});
     throw new Error('Unexpected dependency '+name);
   }});return routes;

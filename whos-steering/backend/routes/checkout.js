@@ -1,6 +1,7 @@
 const router = require('express').Router();
 const pool   = require('../db/pool');
 const { safeHttpUrl } = require('../lib/security');
+const { hashPromo, isMmiPromo } = require('../lib/mmi-promos');
 
 const isThemeItem = item => ['mmi-theme', 'mmi-theme-upgrade', 'mmi-theme-update'].includes(item.config?.productType);
 const hasText = (value) => typeof value === 'string' && value.trim().length > 0;
@@ -42,9 +43,6 @@ function getPromo(value) {
   return Object.hasOwn(PROMO_CODES, code) ? PROMO_CODES[code] : null;
 }
 
-
-const isMmiPromo = code => /^mmi(?:20|50)-[0-9a-f]{16}$/.test(code);
-const hashPromo = code => require('node:crypto').createHash('sha256').update(code).digest('hex');
 
 function customerIdOf(req) {
   const authHeader = req.headers.authorization || '';
