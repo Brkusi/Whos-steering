@@ -6,9 +6,7 @@ const { mailReady, sendEmail } = require('./mail');
 const { SITE, escapeHtml, emailHeading, emailButton, emailOrderNumber } = require('./email-theme');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
-const { checkVersion } = require('../../frontend/src/lib/mmiVersion');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
-const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
 const { registerMmiPromos } = require('./mmi-promos');
 
@@ -103,11 +101,8 @@ async function prepareCheckout(authorization, cartItems) {
       throw reject(400, 'Choose your car, color and trim again.');
     }
     if ((item.quantity ?? 1) !== 1) throw reject(400, 'Add one theme package for each car.');
-    const mmiVersion = sanitizeText(item.config.mmiVersion, 60);
-    if (!mmiVersion || item.config.factorySoftware !== true) throw reject(400, 'Choose your MMI software version again and confirm that it is the factory software.');
-    const { ok, text } = checkVersion(mmiVersion);
-    if (!ok) throw reject(400, text);
-    lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, mmiVersion, vin: readVin(item) });
+    if (item.config.factorySoftware !== true) throw reject(400, 'Confirm that your MMI runs unmodified factory software.');
+    lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, vin: readVin(item) });
   }
   return { email: customer.email, lines };
 }
