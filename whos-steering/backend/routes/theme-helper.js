@@ -1,14 +1,17 @@
 // The order helper on the company PC: it locks Gold themes to the VIN there and
-// uploads them. Its code opens these calls only and never the admin pages.
+// uploads them. It also puts finished orders on the SD cards we ship. Its code
+// opens these calls only and never the admin pages.
 const crypto = require('node:crypto');
 const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
 const themes = require('../lib/theme-orders');
+const storage = require('../lib/theme-storage');
 const { handle, removeFiles, startUpload, checkUpload, release } = require('../lib/theme-release');
 const { vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
 
 const { reject, transaction } = themes;
+const LINK_SECONDS = 600;
 const uuid = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const hash = code => crypto.createHash('sha256').update(code).digest('hex');
 
@@ -49,6 +52,18 @@ function openGoldOnly(row) {
 router.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 200 }), helperRequired);
 router.param('id', (req, res, next, id) => (uuid.test(id) ? next() : res.status(404).json({ error: 'Order not found.' })));
 
+const listed = row => ({
+  id: row.id,
+  orderNumber: row.order_number,
+  shopOrder: row.order_id.slice(0, 8).toUpperCase(),
+  detail: themes.themeDetail(row),
+  look: { car: row.car, color: row.color, optics: row.optics },
+  vinLast4: row.vin.slice(-4),
+  sdCard: row.sd_card,
+  restoreCard: row.restore_card,
+  createdAt: row.created_at,
+});
+
 router.get('/orders', handle(async () => {
   const { rows } = await pool.query(
     `SELECT t.*,EXISTS(SELECT 1 FROM theme_vin_changes v WHERE v.theme_order_id=t.id AND v.status='requested') AS correction_requested
@@ -57,21 +72,40 @@ router.get('/orders', handle(async () => {
      ORDER BY t.created_at,t.order_number LIMIT 100`, [themes.PAID_STATUSES]
   );
   return rows.map(row => ({
-    id: row.id,
-    orderNumber: row.order_number,
-    detail: themes.themeDetail(row),
+    ...listed(row),
     carZip: themes.carZip(row),
-    vinLast4: row.vin.slice(-4),
     vinWarning: vinNeedsSecondLook(row.vin),
     correctionRequested: row.correction_requested,
     uploaded: row.upload_checked,
-    sdCard: row.sd_card,
-    restoreCard: row.restore_card,
-    createdAt: row.created_at,
   }));
 }));
 
-// The full VIN leaves the server only here, once the customer can no longer change it.
+// Released orders of every kind, because their cards are made from the released file.
+router.get('/finished', handle(async () => {
+  const { rows } = await pool.query(
+    `SELECT t.* FROM theme_orders t JOIN orders o ON o.id=t.order_id
+     WHERE o.status=ANY($1) AND NOT t.downloads_stopped AND t.state='ready' AND t.file_path IS NOT NULL
+     ORDER BY t.created_at DESC,t.order_number DESC LIMIT 200`, [themes.PAID_STATUSES]
+  );
+  return rows.map(row => ({ ...listed(row), tier: row.tier, isUpdate: Boolean(row.updates_id) }));
+}));
+
+// The released file for a card. With the VIN the helper can open the package as
+// the car would, so a card for the wrong car is never shipped.
+router.post('/:id/card', handle(async req => {
+  const row = await transaction(client => themes.lockLine(client, req.params.id));
+  if (themes.publicState(row) !== 'ready' || !row.file_path) throw reject(409, 'This order has no released file. Refresh the list.');
+  return { orderNumber: row.order_number, vin: row.vin, url: await storage.downloadUrl(row.file_path, LINK_SECONDS, `WhosSteering-${row.order_number}.zip`) };
+}));
+
+// One restore card for every car.
+router.post('/restore-card', handle(async () => {
+  const { restore_file: path } = await themes.getSettings();
+  if (!path) throw reject(409, 'There is no restore card file yet. Upload it in Admin, Theme downloads.');
+  return { url: await storage.downloadUrl(path, LINK_SECONDS, 'WhosSteering-Restore-Card.zip') };
+}));
+
+// The full VIN leaves the server only here and for a card, once the customer can no longer change it.
 router.post('/:id/start', handle(async req => transaction(async client => {
   const row = await themes.lockLine(client, req.params.id);
   openGoldOnly(row);

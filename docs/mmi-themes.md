@@ -37,7 +37,7 @@ Admin, Theme downloads shows whether the key and the CORS policy work.
 
 A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kept outside this repository. It reaches `/api/theme-helper` (`backend/routes/theme-helper.js`) with a connection code from Admin, Theme downloads.
 
-- The code opens these calls only: list open Gold orders, start one, upload its zip, release it. It never opens the admin pages.
+- The code opens these calls only: list open Gold orders, start one, upload its zip, release it, list released orders, and get a released file or the restore card file to put on an SD card. It never opens the admin pages.
 - The server keeps a hash of the code. A new code replaces the old one, and "Disconnect" ends it.
 - The list holds the last 4 characters of each VIN. The full VIN is sent once an order is started, when the customer can no longer change it.
 - "Make a test order" in the same box adds one free order with a made-up VIN to the admin's own account. "Remove the test order" deletes it and its files.

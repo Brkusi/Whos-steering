@@ -580,6 +580,24 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await help(`${gold.id}/upload`, { vin: sameEnd })).status, 409);
     assert.deepEqual((await help('orders')).body, []);
 
+    // Released orders stay on the list for cards, without the VIN or the customer.
+    const { body: finished } = await help('finished');
+    const done = finished.find(row => row.id === gold.id);
+    assert.deepEqual([done.orderNumber, done.shopOrder, done.vinLast4, done.tier], [gold.orderNumber, gold.orderId.slice(0, 8).toUpperCase(), '0001', 'gold']);
+    assert.deepEqual(done.look, { car: 'a6', color: 'Mythos Black', optics: 'Black optics' });
+    assert.equal(finished.some(row => row.id === platinum.id), false);
+    assert.doesNotMatch(JSON.stringify(finished), new RegExp(`${sameEnd}|example.com`));
+    const card = (await help(`${gold.id}/card`, {})).body;
+    assert.deepEqual([card.orderNumber, card.vin], [gold.orderNumber, sameEnd]);
+    assert.ok(card.url);
+    assert.equal((await help(`${platinum.id}/card`, {})).status, 409);
+    for (const token of [null, admin, oldCode]) assert.equal((await help(`${gold.id}/card`, {}, token)).status, 401);
+    assert.ok((await help('restore-card', {})).body.url);
+    await pool.query('UPDATE theme_orders SET downloads_stopped=TRUE WHERE id=$1', [gold.id]);
+    assert.equal((await help(`${gold.id}/card`, {})).status, 409);
+    assert.equal((await help('finished')).body.some(row => row.id === gold.id), false);
+    await pool.query('UPDATE theme_orders SET downloads_stopped=FALSE WHERE id=$1', [gold.id]);
+
     assert.ok((await call('GET', '/api/theme-orders/admin/settings', admin)).body.helper.usedAt);
     await pool.query("UPDATE customers SET is_admin=FALSE WHERE email='admin@example.com'");
     assert.equal((await help('orders')).status, 401);
