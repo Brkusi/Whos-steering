@@ -3,6 +3,8 @@ const { createHash } = require('node:crypto');
 const NAMED_MMI_PROMOS = new Map([
   ['5280619e1ca06e45db9c1b9f981e34a7a89eff23e5d7f8337b6b71a215ac33c6', 20],
   ['4a76b9d3b2262f93f2277571a5acd50afd3e80b84c089056ecd46b3687c21835', 50],
+  ['8fb6d5f37e8055ce720bd0b1d56587f88c0071f285966ba17e72b2b12672aa73', 15],
+  ['9d9a67a66df1a0220ff159e55c68492b5d41f7c821c58337f939f292dacf2c78', 15],
 ]);
 
 const hashPromo = code => createHash('sha256').update(code).digest('hex');
