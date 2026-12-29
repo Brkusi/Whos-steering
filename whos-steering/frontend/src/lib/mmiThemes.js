@@ -7,6 +7,8 @@ export const THEMES_PATH = '/products/audi-mmi-3g-themes';
 export const INSTALL_PATH = '/products/audi-mmi-3g-themes/install';
 // Example pictures and rules for the six Platinum photos. The emails in backend/lib/theme-orders.js link to it too.
 export const PHOTO_GUIDE = '/mmi-themes/platinum-photo-guide.pdf';
+// Free, read-only and the same for everybody. Not a theme file, so it may be public. See docs/mmi-themes.md.
+export const COMPATIBILITY_CHECK = '/mmi-themes/WhosSteering-Compatibility-Check.zip';
 export const THEMES_WAITLIST = 'audi-mmi-themes';
 export const GAUGES_WAITLIST = 'mmi-active-gauges';
 

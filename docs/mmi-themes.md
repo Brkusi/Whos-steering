@@ -69,6 +69,10 @@ One zip for every customer, not locked to a VIN. Upload it once under Admin, The
 
 "Put on SD card" in the account (`frontend/src/lib/sdCard.js`) writes the files straight to a card and reads each one back. It needs Chrome or Edge on a computer. It never touches a card with other files on it, and asks before it erases one of our own cards. A web page cannot format a card.
 
+## Compatibility check
+
+`frontend/public/mmi-themes/WhosSteering-Compatibility-Check.zip` is a free SD card check, offered on the theme page under "Check your car". It is the same for everybody, holds no theme files, and only reads the MMI type, software version, start-up file and disk space. It writes its report to the card, never to the car. Its results follow the same version rules as `mmiRules.js`: when those change, the check needs a new build too. The steps and result names on the page (`components/CompatibilityCheck.jsx`) match its screens and README.
+
 ## Before sales can open
 
 The supported cars are in `frontend/src/lib/mmiFit.js`. The order form has an optional box for the MMI software version, shown on the order in Admin and never checked. The customer confirms unmodified factory software, and the page and the saved Admin text show which versions we support.
@@ -79,7 +83,7 @@ Admin, Theme downloads lists what is missing: refund rule, MMI software, the res
 
 ## Rules
 
-- This repository is public. No theme files, order zips, keys or VINs belong in it.
+- This repository is public. No theme files, order zips, keys or VINs belong in it. The free compatibility check is the one zip that may be here.
 - The VIN is kept only with the order. It is not in the cart, web addresses, logs, file names, emails or payment data. Customers see its last 4 characters.
 - Say "locked to your VIN". Do not promise that the files cannot be copied.
 - The start-up animations in `public/mmi-themes/boot/<car>/<color>/<optics>.webp` are looping pictures, not videos, so phones play them without a tap. They have the timing and pictures of the approved boot screens.

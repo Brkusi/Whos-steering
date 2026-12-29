@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { useCart } from '../context';
 import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitlist';
+import CompatibilityCheck from '../components/CompatibilityCheck';
 import MmiRule from '../components/MmiRule';
 import MotionButton from '../components/MotionButton';
 import ThemeSlider from '../components/ThemeSlider';
@@ -126,7 +127,9 @@ function CheckYourCar() {
       setStatus('idle');
     }
   }
-  return <details id="check-your-car"><summary>Not sure? Ask us to check your car</summary>
+  return <><h4 id="check-your-car">Check your car</h4>
+    <CompatibilityCheck />
+    <details><summary>No SD card? Ask us to check your car</summary>
     <p>Send us your model, year and MMI software version. A photo of the Version information screen helps.</p>
     {status === 'done' ? <p className="theme-waitlist-done" role="status">Thank you. We’ll reply to your email.</p> : <form className="theme-form" onSubmit={submit}>
       <div className="theme-form-row">
@@ -142,7 +145,7 @@ function CheckYourCar() {
       {error && <p className="theme-error" role="alert">{error}</p>}
       <button className="btn" disabled={status === 'sending'}>{status === 'sending' ? 'Sending…' : 'Check my car'}</button>
     </form>}
-  </details>;
+  </details></>;
 }
 
 function Packages({ tier, setTier }) {
@@ -226,7 +229,7 @@ function Fit({ build, set, platinum }) {
     <table><tbody>{SUPPORTED.map(({ chassis, from, to, models }) => <tr key={chassis}><th scope="row">{models}</th><td>{from}–{to}</td><td>{chassis}</td></tr>)}</tbody></table>
     <ul>
       <li>Your software version has to start with <strong>HN+R_US_AU_</strong> or <strong>HN+R_EU_AU_</strong>. We do not support other regions.</li>
-      <li>Older versions like P0358, P0487 and P0532 are proven to work. If you have another version older than <strong>P0566</strong> or <strong>K0566</strong>, <a href="#check-your-car">ask us before you buy</a>. Older software can have trouble with the install, so we may need to run a test first.</li>
+      <li>Older versions like P0358, P0487 and P0532 are proven to work. If you have another version older than <strong>P0566</strong> or <strong>K0566</strong>, <a href="#check-your-car">check your car</a> before you buy. Older software can have trouble with the install, so we may need to run a test first.</li>
     </ul>
     <details><summary>What does not work</summary>
       <p>C7.5 cars from 2016, MHI2 and MIB2 systems, and all B8 and B8.5 cars (A4, S4, allroad, A5, S5, RS5, Q5, SQ5) are not supported. Modified software, such as K1511_R, K1512_R, MJan and changed cluster or speedometer maps, is not supported either.</p>
@@ -328,7 +331,7 @@ export default function MmiThemes() {
   useHashScroll(testSite);
   const set = (key, value) => setBuild(current => ({ ...current, [key]: value }));
   const questions = [
-    ['Will it work in my Audi?', <>We support {SUPPORTED.map(({ chassis, from, to, models }) => `the ${from}–${to} ${models} (${chassis})`).join(', and ')}. The MMI software version has to start with HN+R_US_AU_ or HN+R_EU_AU_. <a href="#supported">See what to do with older versions</a>.</>],
+    ['Will it work in my Audi?', <>We support {SUPPORTED.map(({ chassis, from, to, models }) => `the ${from}–${to} ${models} (${chassis})`).join(', and ')}. The MMI software version has to start with HN+R_US_AU_ or HN+R_EU_AU_. <a href="#supported">See what to do with older versions</a>, or <a href="#check-your-car">check your car with our free SD card check</a>.</>],
     ['Do I need a replacement screen?', 'No. The software uses your factory MMI display, rotary knob and buttons.'],
     ['Why do you need my VIN?', 'We lock your files to it. They install in the car with that VIN and in no other car. If the VIN on the order is wrong, nothing is installed. Within 14 days of your order, we correct it at no charge.'],
     ['Can I get a refund?', <>Yes, if your MMI is not supported and you tell us within 14 days, before you install, or if the install does not finish and we cannot solve it. Once the software is installed in a supported car, the order is automatically ineligible. See <Link to="/refund-policy#mmi-software">the refund rules</Link>.</>],
