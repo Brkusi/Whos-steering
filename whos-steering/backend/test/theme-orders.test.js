@@ -486,7 +486,9 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal([...intents.values()].at(-1).amount, 7199);
 
     emails.length = 0;
-    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum' } }));
+    for (const missing of ['color', 'optics']) assert.equal((await checkout(buyer, [line({ config: { ...PICK, [missing]: undefined } })])).status, 400);
+    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum', color: undefined, optics: undefined } }));
+    assert.equal(platinum.detail, 'Audi A6 2012–2015');
     await flushEmails();
     assert.equal(emails.filter(mail => /Send us the photos/.test(mail.subject)).length, 1);
     assert.equal(platinum.needsPhotos, true);

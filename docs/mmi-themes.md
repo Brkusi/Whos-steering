@@ -4,7 +4,7 @@ VIN-locked theme downloads, sold at `/products/audi-mmi-3g-themes`.
 
 ## From order to download
 
-1. The customer signs in, picks car, color and trim, and enters the VIN twice at checkout.
+1. The customer signs in, picks the car (for Gold also color and trim; Platinum is made from photos), and enters the VIN twice at checkout.
 2. After payment the order shows under Admin, Theme downloads, with the full VIN and the name of the theme zip to pack.
 3. Make the zip with the order tool on the company PC. The master key never comes near this site.
 4. Upload the zip. The server checks that it is a finished package for this order number and holds no key.
