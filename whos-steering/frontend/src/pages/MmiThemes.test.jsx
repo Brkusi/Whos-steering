@@ -97,13 +97,31 @@ test('Platinum starts at package selection and continues directly to checkout wi
   act(() => buyPlatinum.click());
   expect(platinum.checked).toBe(true);
   expect(host.querySelector('.mmi-purchase').textContent).toContain('After payment, upload six photos');
+  expect(host.querySelector('#mmi-color, #mmi-optics')).toBeNull();
+  expect(host.querySelector('.mmi-car').textContent).toContain('example picture');
   act(() => host.querySelector('#mmi-sd').click());
   act(() => host.querySelector('#mmi-restore').click());
   act(() => button('Continue to checkout').click());
   expect(host.querySelector('[data-testid="destination"]').textContent).toBe('/checkout');
   const [item] = JSON.parse(sessionStorage.getItem('ws_cart'));
-  expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 179.97, config: { ...PICK, tier: 'platinum', sdCard: true, restoreCard: true } });
+  const { color, optics, ...model } = PICK;
+  expect(item).toMatchObject({ name: 'Audi MMI 3G+ Platinum with SD card and restore card', price: 179.97 });
+  expect(item.config).toEqual({ ...model, tier: 'platinum', sdCard: true, restoreCard: true });
+  expect(item.detail).not.toMatch(/Gray|optics/);
   expect(JSON.stringify({ ...sessionStorage, ...localStorage })).not.toMatch(/WAUZZZ/i);
+});
+
+test('Platinum needs only the model, Gold also the paint', async () => {
+  answers['/api/theme-orders/offer'] = OFFER;
+  await mount(<><MmiThemes /><CheckoutDestination /></>);
+  type(host.querySelector('#mmi-car'), 's8-plus');
+  type(host.querySelector('#mmi-vin'), 'WAUZZZ4H0GN000000');
+  act(() => host.querySelector('#mmi-factory').click());
+  act(() => button('Continue to checkout').click());
+  expect(host.querySelector('.mmi-purchase [role="alert"]').textContent).toContain('Select your paint');
+  act(() => host.querySelectorAll('.mmi-package input')[1].click());
+  act(() => button('Continue to checkout').click());
+  expect(host.querySelector('[data-testid="destination"]').textContent).toBe('/checkout');
 });
 
 test('the purchase buttons lead to the purchase box', async () => {

@@ -29,7 +29,7 @@ const FEATURES = [
   ['Home status display with time, media, trip and drive mode', true],
   ['Drive Select vehicle view with equipment-dependent modes and ride height', true],
   ['Factory MMI controller navigation', true],
-  ['Your model, paint and trim from our standard vehicle artwork', true],
+  ['Your model, paint and trim from our standard vehicle artwork', true, 'Made from your photos'],
   ['All V1 updates, including live gauges and select OBD and DS1 support when available', true],
   ['Artwork made from photos of your own car: paint, wheels and fitment', false],
   ['Your engine bay, recreated from the hood-open photo', false],
@@ -159,7 +159,7 @@ function Packages({ tier, setTier }) {
       <summary>Compare everything included</summary>
       <table className="mmi-compare" aria-label="Gold and Platinum features">
         <thead><tr><th scope="col">Features and add-ons</th><th scope="col">Gold</th><th scope="col">Platinum</th></tr></thead>
-        <tbody>{FEATURES.map(([text, gold]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>✓ {text.includes('$') ? 'Available' : 'Included'}</td></tr>)}
+        <tbody>{FEATURES.map(([text, gold, platinum]) => <tr key={text}><th scope="row">{text}</th><td>{gold ? '✓ Included' : <span aria-label="Not included">✕</span>}</td><td>{platinum || `✓ ${text.includes('$') ? 'Available' : 'Included'}`}</td></tr>)}
           <tr><th scope="row">Restore card file to download, brings back the original Audi look</th><td>✓ Included</td><td>✓ Included</td></tr>
           <tr><th scope="row">Prebuilt SD card, free shipping in the contiguous U.S.</th><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td><td>+{themeMoney(sdCard.priceCents)} <span>optional</span></td></tr>
           <tr><th scope="row">Restore card, free shipping in the contiguous U.S.</th><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td><td>+{themeMoney(restoreCard.priceCents)} <span>optional</span></td></tr></tbody>
@@ -179,23 +179,28 @@ function GoldUpgrade() {
   </section>;
 }
 
+// Platinum asks for the model only, so it shows an example color.
+const EXAMPLE_LOOK = { color: 'Daytona Gray', optics: 'Black optics' };
+const lookOf = (build, platinum) => (platinum ? { car: build.car, ...EXAMPLE_LOOK } : build);
+const lookName = (build, platinum) => [`Audi ${themeCar(build.car).label}`, ...(platinum ? [] : [build.color, build.optics])].join(' · ');
+
 // A looping picture, not a video: phones play it by themselves, also in a battery saving mode.
 // Paused, it shows the car without the animation.
 function BootScreen({ build, platinum }) {
   const motion = useMotion();
-  const chosen = Boolean(build.car && build.color);
-  const shown = chosen ? build : { car: 'rs6-avant', color: 'Sepang Blue', optics: 'Black optics' };
-  const name = `Audi ${themeCar(shown.car).label} · ${shown.color} · ${shown.optics}`;
+  const chosen = Boolean(build.car && (platinum || build.color));
+  const shown = chosen ? lookOf(build, platinum) : { car: 'rs6-avant', color: 'Sepang Blue', optics: 'Black optics' };
+  const name = lookName(shown, platinum);
   return <figure className="mmi-boot">
     <img key={bootImage(shown)} src={motion ? bootImage(shown) : carImage(shown)} alt={`Start-up ${motion ? 'animation' : 'screen'} with an ${name}`} width="640" height="384" draggable="false" /><MotionButton />
-    <figcaption><strong>{chosen ? 'Your start-up screen' : 'Start-up screen, example'}</strong>{name}{platinum && <span>Shown with our standard picture. Platinum uses your own car.</span>}</figcaption>
+    <figcaption><strong>{chosen && !platinum ? 'Your start-up screen' : 'Start-up screen, example'}</strong>{name}{platinum && <span>Shown with our standard picture. Platinum uses your own car.</span>}</figcaption>
   </figure>;
 }
 
 function Fit({ build, set, platinum }) {
   const result = checkVin(build.vin, build.car);
-  const ready = build.car && build.color;
-  const name = ready && `Audi ${themeCar(build.car).label} · ${build.color} · ${build.optics}`;
+  const ready = build.car && (platinum || build.color);
+  const name = ready && lookName(build, platinum);
   return <section id="fit" className="mmi-order-step" aria-labelledby="mmi-fit-heading">
     <h3 id="mmi-fit-heading">2. Check your <b>Audi</b></h3>
     <p>Fields marked with an asterisk are required. To find your software version, open <strong>Setup MMI, then Version information</strong>, and read the first line.</p>
@@ -203,11 +208,11 @@ function Fit({ build, set, platinum }) {
       <div className="mmi-build-layout">
         <div className="mmi-fields">
           <label>Audi model <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-car" aria-required="true" value={build.car} onChange={event => set('car', event.target.value)}><option value="">Select model</option>{THEME_OPTIONS.cars.map(car => <option key={car.id} value={car.id}>{orderedCarName(car)}</option>)}</select></label>
-          <label>Paint <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-color" aria-required="true" value={build.color} onChange={event => set('color', event.target.value)}><option value="">Select paint</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></label>
-          <label>Exterior trim<select id="mmi-optics" value={build.optics} onChange={event => set('optics', event.target.value)}>{THEME_OPTIONS.optics.map(optics => <option key={optics}>{optics}</option>)}</select></label>
-          <p>{platinum ? 'With Platinum, we match the wheels and details to your photos.' : 'Gold shows the standard wheels in the picture.'}</p>
+          {!platinum && <><label>Paint <span className="mmi-required" aria-hidden="true">*</span><select id="mmi-color" aria-required="true" value={build.color} onChange={event => set('color', event.target.value)}><option value="">Select paint</option>{THEME_OPTIONS.colors.map(color => <option key={color}>{color}</option>)}</select></label>
+          <label>Exterior trim<select id="mmi-optics" value={build.optics} onChange={event => set('optics', event.target.value)}>{THEME_OPTIONS.optics.map(optics => <option key={optics}>{optics}</option>)}</select></label></>}
+          <p>{platinum ? 'With Platinum, we match the paint, wheels and details to your photos.' : 'Gold shows the standard wheels in the picture.'}</p>
         </div>
-        <figure className="mmi-car"><div>{ready ? <img src={carImage(build)} alt={`Front view of an ${name}`} width="1104" height="552" /> : <p>Choose your model and paint to see your Audi.</p>}</div>{ready && <figcaption aria-live="polite">{name}</figcaption>}</figure>
+        <figure className="mmi-car"><div>{ready ? <img src={carImage(lookOf(build, platinum))} alt={`Front view of an ${name}`} width="1104" height="552" /> : <p>{platinum ? 'Choose your model to see an example.' : 'Choose your model and paint to see your Audi.'}</p>}</div>{ready && <figcaption aria-live="polite">{name}{platinum && ', example picture'}</figcaption>}</figure>
         <BootScreen build={build} platinum={platinum} />
       </div>
     </div>
@@ -247,12 +252,13 @@ function Purchase({ offer, build, tier, cards, setCards }) {
   const navigate = useNavigate();
   const submitted = useRef(false);
   const [reviewAttempted, setReviewAttempted] = useState(false);
-  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, color: build.color, optics: build.optics, mmiVersion: build.mmiVersion.trim(), factorySoftware: build.factorySoftware };
+  const platinum = tier === 'platinum';
+  const config = { productType: THEME_OPTIONS.productType, tier, sdCard: cards.sdCard, restoreCard: cards.restoreCard, car: build.car, ...(platinum ? {} : { color: build.color, optics: build.optics }), mmiVersion: build.mmiVersion.trim(), factorySoftware: build.factorySoftware };
   const product = themeProduct(config);
   const vin = checkVin(build.vin, build.car);
   const missing = [
     ['mmi-car', 'Select your model.', build.car],
-    ['mmi-color', 'Select your paint.', build.color],
+    ['mmi-color', 'Select your paint.', platinum || build.color],
     ['mmi-vin', 'Enter the VIN for your Audi.', vin?.ok],
     ['mmi-factory', 'Confirm you run unmodified factory software.', build.factorySoftware],
   ].find(([, , ready]) => !ready);
@@ -265,7 +271,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
     if (submitted.current) return;
     submitted.current = true;
     checkedVin.value = build.vin;
-    addItem({ name: product.name, detail: `${orderedCarName(themeCar(build.car))} · ${build.color} · ${build.optics}`, price: product.priceCents / 100, quantity: 1, config });
+    addItem({ name: product.name, detail: [orderedCarName(themeCar(build.car)), config.color, config.optics].filter(Boolean).join(' · '), price: product.priceCents / 100, quantity: 1, config });
     navigate('/checkout');
   }
   return <section id="delivery" className="mmi-order-step" aria-labelledby="mmi-delivery-heading">
@@ -283,7 +289,7 @@ function Purchase({ offer, build, tier, cards, setCards }) {
         <div className="mmi-purchase">
           <div>
             <p className="mmi-total"><span>{product.name}</span><strong>{themeMoney(product.priceCents)}</strong></p>
-            {tier === 'platinum'
+            {platinum
               ? <p>After payment, upload six photos from <strong>Audi MMI Downloads</strong> in your account. <a href="#photos">See the required angles.</a></p>
               : <p>{GOLD_WAIT} We email you when your files are ready.</p>}
             <p>Sign in or create an account at checkout. Any eligible promo code is applied there.</p>

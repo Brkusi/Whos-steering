@@ -23,7 +23,7 @@ const carZip = line => {
   const car = options.cars.find(option => option.id === line.car);
   return `${car.label} (${car.chassis}, ${car.years.replace('–', '-')}) - ${line.color} - ${line.optics}.zip`;
 };
-const themeDetail = line => `${line.is_test ? 'TEST ORDER · ' : ''}${carLabel(line.car)} · ${line.color} · ${line.optics}`;
+const themeDetail = line => `${line.is_test ? 'TEST ORDER · ' : ''}${[carLabel(line.car), line.color, line.optics].filter(Boolean).join(' · ')}`;
 
 let initialization;
 function initialize() {
@@ -97,10 +97,11 @@ async function prepareCheckout(authorization, cartItems) {
       lines.set(item, line);
       continue;
     }
-    const { car, color, optics } = item.config;
-    if (!options.cars.some(option => option.id === car) || !options.colors.includes(color) || !options.optics.includes(optics)) {
-      throw reject(400, 'Choose your car, color and trim again.');
-    }
+    const { car } = item.config;
+    // Platinum is made from the customer's photos, so it has no color or trim.
+    const [color, optics] = item.config.tier === 'platinum' ? ['', ''] : [item.config.color, item.config.optics];
+    if (!options.cars.some(option => option.id === car)) throw reject(400, 'Choose your car again.');
+    if (item.config.tier !== 'platinum' && (!options.colors.includes(color) || !options.optics.includes(optics))) throw reject(400, 'Choose your color and trim again.');
     if ((item.quantity ?? 1) !== 1) throw reject(400, 'Add one theme package for each car.');
     if (item.config.factorySoftware !== true) throw reject(400, 'Confirm that your MMI runs unmodified factory software.');
     lines.set(item, { ...product, tier: item.config.tier, sdCard: item.config.sdCard === true, restoreCard: item.config.restoreCard === true, car, color, optics, mmiVersion: sanitizeText(item.config.mmiVersion, 60) || null, vin: readVin(item) });
