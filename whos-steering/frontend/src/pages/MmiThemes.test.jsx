@@ -1,4 +1,5 @@
 import React, { act } from 'react';
+import { existsSync } from 'fs';
 import { createRoot } from 'react-dom/client';
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import MmiThemes from './MmiThemes';
@@ -9,7 +10,7 @@ import { GOLD_WAIT, MMI_REFUND_RULE } from '../lib/mmiRules';
 import ThemeSlider from '../components/ThemeSlider';
 import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
-import { INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage, themeMoney } from '../lib/mmiThemes';
+import { COMPATIBILITY_CHECK, INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage, themeMoney } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
 import { seoForRoute } from '../lib/seoCatalog';
 
@@ -67,6 +68,19 @@ test('shows all 18 themes for each example car and nothing to buy while sales ar
 function CheckoutDestination() {
   return <output data-testid="destination">{useLocation().pathname}</output>;
 }
+
+test('Check your car offers the free SD card check with its steps, and the form for everyone else', async () => {
+  await mount(<MmiThemes />);
+  const link = [...host.querySelectorAll('a[download]')].find(item => item.textContent === 'Download the free check');
+  expect(link.getAttribute('href')).toBe(COMPATIBILITY_CHECK);
+  expect(existsSync(`public${COMPATIBILITY_CHECK}`)).toBe(true);
+  const card = host.querySelector('.mmi-check-card');
+  expect(host.querySelector('#check-your-car').nextElementSibling).toBe(card);
+  expect(card.textContent).toContain('Wait 3 full minutes');
+  ['Compatible:', 'Ask first:', 'Not compatible:', 'Try again:'].forEach(result => expect(card.textContent).toContain(result));
+  expect(card.textContent).not.toContain('Label it “Theme”');
+  expect(button('Check my car')).toBeDefined();
+});
 
 test('Platinum starts at package selection and continues directly to checkout without storing the VIN', async () => {
   answers['/api/theme-orders/offer'] = OFFER;

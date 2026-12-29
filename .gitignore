@@ -1,2 +1,4 @@
 *.zip
 .npm-cache/
+# The free compatibility check on the theme page. No other zip belongs here.
+!whos-steering/frontend/public/mmi-themes/WhosSteering-Compatibility-Check.zip
