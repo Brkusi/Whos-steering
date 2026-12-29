@@ -608,6 +608,86 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.doesNotMatch(logged.join('\n'), new RegExp(`${VIN}|${sameEnd}|${code}`));
   });
 
+  await t.test('a new version reaches customers who already have their files, one by one', async () => {
+    await pool.query("UPDATE theme_orders SET downloads_stopped=TRUE");
+    const version = (method, body, id = '', token = admin) => call(method, `/api/theme-orders/admin/version${id}`, token, body);
+    const { body: { code } } = await call('POST', '/api/theme-orders/admin/helper', admin, {});
+    const help = (action, body, token = code) => call(body ? 'POST' : 'GET', `/api/theme-helper/${action}`, token, body);
+    const [gold, other] = await buy(line(), line({ vin: OTHER_VIN, vinRepeat: OTHER_VIN, config: { ...PICK, car: 's8-plus' } }));
+    for (const item of [gold, other]) assert.equal((await deliver(item)).status, 200);
+    await flushEmails();
+    const only = async () => (await help('updates')).body.orders.map(row => row.orderNumber);
+    assert.deepEqual((await help('updates')).body, { version: null, orders: [] });
+    assert.equal((await help(`updates/${gold.id}/start`, {})).status, 409);
+
+    assert.equal((await version('POST', { name: 'x', changes: 'y' }, '', buyer)).status, 403);
+    assert.equal((await version('POST', { name: 'Version 1.1', changes: ' \n' })).status, 400);
+    emails.length = 0;
+    const made = await version('POST', { name: 'Version 1.1', changes: '- Themes in the main menu\n\nA & B' });
+    assert.equal(made.body.version.changes, 'Themes in the main menu\nA & B');
+    assert.deepEqual([made.body.gold, made.body.platinum, made.body.used], [2, 0, 0]);
+    assert.match(made.body.email.html, /<li[^>]*>A &amp; B<\/li>/);
+    await flushEmails();
+    assert.equal(emails.length, 0);
+    assert.deepEqual((await version('POST', {}, '-test')).body, { email: 'admin@example.com' });
+    assert.deepEqual(emails.map(mail => mail.to), [['admin@example.com']]);
+    assert.equal((await mine()).find(row => row.id === gold.id).version, null);
+
+    // The old file stays until the new one is released.
+    assert.deepEqual(await only(), [gold.orderNumber, other.orderNumber]);
+    assert.equal((await help(`${gold.id}/upload`, { vin: VIN })).status, 409);
+    const started = (await help(`updates/${gold.id}/start`, {})).body;
+    assert.deepEqual([started.orderNumber, started.vin], [gold.orderNumber, VIN]);
+    const oldFile = started.url.split('/').pop();
+    assert.equal((await help(`updates/${gold.id}/release`, { vinLast4: '0001' })).status, 409);
+    assert.equal((await help(`updates/${gold.id}/upload`, { vin: OTHER_VIN })).status, 409);
+    const { body: { url } } = await help(`updates/${gold.id}/upload`, { vin: VIN });
+    files.set(url.split('/').pop(), orderZip(gold.orderNumber, '', { 'update/m1.txt': 'to m2' }));
+    assert.equal((await help(`updates/${gold.id}/upload/check`, {})).status, 200);
+    assert.equal((await help('updates')).body.orders[0].uploaded, true);
+    assert.equal((await call('POST', `/api/theme-orders/${gold.id}/download`, buyer)).status, 200);
+    assert.equal(lastLink.name, oldFile);
+    emails.length = 0;
+    await flushEmails();
+    assert.equal(emails.length, 0);
+    assert.equal((await help(`updates/${gold.id}/release`, { vinLast4: '0001' })).status, 200);
+    await flushEmails();
+    await flushEmails();
+    assert.equal(emails.length, 1);
+    assert.deepEqual(emails[0].to, ['buyer@example.com']);
+    assert.match(emails[0].subject, /^An update for your MMI themes is ready$/);
+    for (const text of [/is good and keeps working/, /Version 1\.1/, /Themes in the main menu/, /How to install it/, /press MENU/, /ending 0001/]) assert.match(emails[0].html, text);
+    assert.doesNotMatch(emails[0].html, new RegExp(VIN));
+    assert.equal(files.has(oldFile), false);
+    assert.deepEqual((await mine()).find(row => row.id === gold.id).version, { name: 'Version 1.1', changes: ['Themes in the main menu', 'A & B'] });
+    assert.deepEqual(await only(), [other.orderNumber]);
+
+    // Files that are already the newest are marked without an email.
+    assert.equal((await help(`updates/${other.id}/current`, {})).status, 200);
+    assert.equal((await help(`updates/${other.id}/current`, {})).status, 409);
+    assert.deepEqual(await only(), []);
+    assert.equal((await version('DELETE', undefined, `/${made.body.version.id}`)).status, 409);
+
+    // New orders get the usual email and hold the newest version. A server start in between changes nothing.
+    const [fresh] = await buy();
+    emails.length = 0;
+    assert.equal((await deliver(fresh)).status, 200);
+    await flushEmails();
+    assert.deepEqual(emails.map(mail => mail.subject).filter(subject => !/preparing/.test(subject)), ['Your theme files are ready']);
+    assert.deepEqual(await only(), []);
+    await pool.query("UPDATE theme_orders SET pending_email='update',email_next_at=now()+interval '1 hour' WHERE id=$1", [gold.id]);
+    for (const name of ['20261226_theme_packages.sql', '20261229_theme_releases.sql']) await pool.query(migration(`migrations/${name}`));
+    await pool.query('UPDATE theme_orders SET pending_email=NULL WHERE id=$1', [gold.id]);
+
+    // The next version asks for all of them again.
+    const second = await version('POST', { name: 'Version 1.2', changes: 'c' });
+    assert.equal(second.body.gold, 3);
+    assert.equal((await version('PUT', { name: 'Version 1.2', changes: 'd' }, `/${second.body.version.id}`)).body.version.changes, 'd');
+    assert.equal((await version('DELETE', undefined, `/${second.body.version.id}`)).body.version.name, 'Version 1.1');
+    assert.equal((await version('GET')).body.gold, 0);
+    assert.doesNotMatch(logged.join('\n'), new RegExp(VIN));
+  });
+
   await t.test('an admin can make one free test order and remove it without a trace', async () => {
     await pool.query("UPDATE theme_orders SET state='ready' WHERE state<>'ready'");
     const testOrder = (method, token = admin) => call(method, '/api/theme-orders/admin/test-order', token, method === 'POST' ? {} : undefined);

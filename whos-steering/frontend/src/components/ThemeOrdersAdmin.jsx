@@ -110,6 +110,48 @@ export function OrderHelper({ onChanged }) {
   </div>;
 }
 
+// What a new version changes, in the words customers read. Saving sends nothing.
+export function ThemeVersion() {
+  const [view, setView] = useState(null);
+  const [draft, setDraft] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  useEffect(() => { apiFetch('/api/theme-orders/admin/version').then(setView, problem => setMessage(problem.message)); }, []);
+  const version = view?.version;
+  async function run(work) {
+    setBusy(true);
+    setMessage('');
+    try { await work(); } catch (problem) { setMessage(problem.message); } finally { setBusy(false); }
+  }
+  const save = event => {
+    event.preventDefault();
+    run(async () => {
+      const { id, name, changes } = draft;
+      setView(await apiFetch(`/api/theme-orders/admin/version${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify({ name, changes }) }));
+      setDraft(null);
+      setMessage('Saved. No customer got an email. Check it below first.');
+    });
+  };
+  const remove = () => run(async () => { setView(await apiFetch(`/api/theme-orders/admin/version/${version.id}`, { method: 'DELETE' })); setMessage('Deleted.'); });
+  const test = () => run(async () => { const { email } = await post('version-test'); setMessage(`Test email sent to ${email}.`); });
+  return <div className="theme-admin-box">
+    <h2>Updates for customers who already have their themes</h2>
+    <p>Put the new car files on your PC first. Then write down here what is new. Each customer gets the email when you release their new file: Gold in the order helper under Updates, Platinum with “Replace the zip” on the order.</p>
+    {version && !draft && <><p style={{ marginTop: 12 }}><strong>{version.name}</strong>, written {day(version.createdAt)}. Still waiting for it: {view.gold} Gold and {view.platinum} Platinum {view.gold + view.platinum === 1 ? 'order' : 'orders'}.</p>
+      <details className="theme-version-email"><summary>See the email</summary><p>Subject: {view.email.subject}. This is an example order. Each customer sees their own.</p><iframe title="Update email" sandbox="" srcDoc={view.email.html} /></details></>}
+    {draft ? <form onSubmit={save}>
+      <label htmlFor="version-name">Name</label><input className="fi" id="version-name" required maxLength={40} value={draft.name} onChange={event => setDraft({ ...draft, name: event.target.value })} />
+      <label htmlFor="version-changes">What’s new, one change per line</label><textarea className="fi" id="version-changes" required rows={6} value={draft.changes} onChange={event => setDraft({ ...draft, changes: event.target.value })} />
+      <div className="theme-orders-actions" style={{ marginTop: 14 }}><button className="btn" disabled={busy}>Save</button><button type="button" className="btn-outline" onClick={() => setDraft(null)}>Cancel</button></div>
+    </form> : view && <div className="theme-orders-actions" style={{ marginTop: 14 }}>
+      {version && <button className="btn-outline" disabled={busy} onClick={test}>Send me a test email</button>}
+      {version && <button className="btn-outline" disabled={busy} onClick={() => setDraft(version)}>Edit</button>}
+      {version && view.used === 0 && <button className="btn-outline" disabled={busy} onClick={remove}>Delete</button>}
+      <button className={version ? 'btn-outline' : 'btn'} disabled={busy} onClick={() => setDraft({ name: '', changes: '' })}>Write a new update</button></div>}
+    <p role="status" style={{ marginTop: 12 }}>{message}</p>
+  </div>;
+}
+
 function ThemeAdminOrder({ order, onChanged }) {
   const [busy, setBusy] = useState(false);
   const [progress, setProgress] = useState(null);
@@ -173,11 +215,12 @@ function ThemeAdminOrder({ order, onChanged }) {
         <label htmlFor={`photos-again-${order.id}`}>Need a better photo? Write which one and why.</label><input className="fi" id={`photos-again-${order.id}`} required maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /><button className="btn-outline" style={{ marginTop: 8 }} disabled={busy}>Ask the customer</button></form>}</div>
       : <div className="theme-admin-alert"><strong>Waiting for the customer’s six photos</strong><p>{order.photoRequest ? `You asked for: ${order.photoRequest}` : 'They got an email about it.'}</p></div>}
     {order.platinum && <p className="theme-platinum">You made this customer a platinum member</p>}
+    {order.needsVersion && <p>Does not have the newest version yet.</p>}
     {order.downloads > 0 && <p>Downloaded {order.downloads} {order.downloads === 1 ? 'time' : 'times'}, last on {new Date(order.lastDownload).toLocaleString('en-US')}</p>}
     {request && !refunded && <div className="theme-admin-alert"><strong>The customer asks for another VIN</strong><p><span className="theme-admin-vin">{request.newVin}</span></p><div className="theme-orders-actions">
       <button className="btn" disabled={busy} onClick={() => run(() => post(`${order.id}/vin-decision`, { changeId: request.id, approve: true }), 'VIN changed. Make the zip with the new VIN.')}>Use the new VIN</button>
       <button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/vin-decision`, { changeId: request.id, approve: false }), 'The old VIN stays.')}>Keep the old VIN</button></div></div>}
-    {order.uploadWaiting && !refunded && <div className="theme-admin-alert"><strong>Release this file to the customer?</strong><p>Order {order.orderNumber}, {order.detail}, VIN ending in {order.vin.slice(-4)}</p><button className="btn" disabled={busy} onClick={() => run(() => post(`${order.id}/confirm`, { vinLast4: order.vin.slice(-4) }), 'Released. The customer gets an email.')}>Yes, release it</button></div>}
+    {order.uploadWaiting && !refunded && <div className="theme-admin-alert"><strong>Release this file to the customer?</strong><p>Order {order.orderNumber}, {order.detail}, VIN ending in {order.vin.slice(-4)}{order.needsVersion && '. The customer gets the email about the update.'}</p><button className="btn" disabled={busy} onClick={() => run(() => post(`${order.id}/confirm`, { vinLast4: order.vin.slice(-4) }), 'Released. The customer gets an email.')}>Yes, release it</button></div>}
     {!refunded && <div className="theme-orders-actions">
       <button className="btn-outline" onClick={() => navigator.clipboard.writeText(order.vin).then(() => setMessage('VIN copied.'), () => setMessage('Select the VIN and copy it by hand.'))}>Copy VIN</button>
       {order.state === 'queued' && <button className="btn-outline" disabled={busy} onClick={() => run(() => post(`${order.id}/start`), 'Started. The customer can no longer change the VIN or cancel.')}>Start preparing</button>}
@@ -206,6 +249,7 @@ export default function ThemeOrdersAdmin() {
     {!orders && !error && <p role="status">Loading…</p>}
     {orders?.length === 0 && <p style={{ marginBottom: 26 }}>{view === 'waiting' ? 'Nothing is waiting. New paid orders show up here, oldest first.' : 'No theme orders yet.'}</p>}
     {orders?.map(order => <ThemeAdminOrder key={order.id} order={order} onChanged={load} />)}
+    <ThemeVersion />
     <OrderHelper onChanged={load} />
     <ThemeSettings />
   </div>;

@@ -37,7 +37,7 @@ Admin, Theme downloads shows whether the key and the CORS policy work.
 
 A Windows program on the company PC does steps 3 to 5 for Gold orders. It is kept outside this repository. It reaches `/api/theme-helper` (`backend/routes/theme-helper.js`) with a connection code from Admin, Theme downloads.
 
-- The code opens these calls only: list open Gold orders, start one, upload its zip, release it, list released orders, and get a released file or the restore card file to put on an SD card. It never opens the admin pages.
+- The code opens these calls only: list open Gold orders, start one, upload its zip, release it, do the same for updates of released Gold orders, list released orders, and get a released file or the restore card file to put on an SD card. It never opens the admin pages.
 - The server keeps a hash of the code. A new code replaces the old one, and "Disconnect" ends it.
 - The list holds the last 4 characters of each VIN. The full VIN is sent once an order is started, when the customer can no longer change it.
 - "Make a test order" in the same box adds one free order with a made-up VIN to the admin's own account. "Remove the test order" deletes it and its files.
@@ -62,6 +62,16 @@ Prices, names and the photo list are in `frontend/src/lib/mmiThemeOptions.json`.
 - "Make platinum member" on a Gold order lets that customer buy card updates without the upgrade.
 - Orders with a card to ship stay open after the release. Set them to shipped under Orders.
 - The photos are kept in the same private bucket under `photos/`.
+
+## Updates for customers who already have their themes
+
+1. Put the new car files and `versions.csv` on the company PC.
+2. In Admin, Theme downloads, write a name and what is new. The box shows the email and can send a test to the admin. Saving it sends nothing to customers.
+3. Gold orders without the newest version show up in the order helper under Updates. For each one: lock and upload, then release. Platinum: "Replace the zip" on the order in Admin, then release it.
+
+Only the release sends that customer the email (`backend/lib/theme-versions.js`) and puts the new file in place of the old one. Until then the old download keeps working. New orders are marked with the newest version when they are released.
+
+The file is the complete newest package. The helper adds `update/m<number>.txt`, a list of what changed since the file the customer had, which the installer uses to copy only that. If the list does not fit what is in the car, the installer compares every file instead.
 
 ## Restore card file
 

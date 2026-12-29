@@ -5,7 +5,7 @@ export const canWriteCards = () => typeof window.showDirectoryPicker === 'functi
 
 // What Windows, macOS and cameras leave on an empty card.
 const SYSTEM = /^(\.|System Volume Information$|\$RECYCLE\.BIN$|LOST\.DIR$|DCIM$)/i;
-const OURS = /^(run\.sh|copie_scr\.sh|ws\.pub|themes\.wspack|lib|bin|reader|restart|README\.txt|[\w-]*log\.txt)$/i;
+const OURS = /^(run\.sh|copie_scr\.sh|ws\.pub|themes\.wspack|lib|bin|reader|restart|update|README\.txt|[\w-]*log\.txt)$/i;
 const MARKS = /^(run\.sh|ws\.pub|themes\.wspack|reader|restart)$/i;
 // The MMI starts a card with this file, so an unfinished card must not have it.
 const STARTER = 'copie_scr.sh';

@@ -2,6 +2,7 @@ const pool = require('../db/pool');
 const storage = require('./theme-storage');
 const themes = require('./theme-orders');
 const { checkPackage } = require('./theme-package');
+const versions = require('./theme-versions');
 
 const { reject, transaction } = themes;
 
@@ -26,7 +27,7 @@ async function startUpload(id, adminId, allow = () => {}) {
   const url = await storage.uploadUrl(path);
   const previous = await transaction(async client => {
     const row = await themes.lockLine(client, id);
-    allow(row);
+    await allow(row, client);
     await themes.startPreparing(client, row, adminId);
     await client.query('UPDATE theme_orders SET upload_path=$2,upload_checked=FALSE WHERE id=$1', [row.id, path]);
     return row.upload_path;
@@ -36,8 +37,11 @@ async function startUpload(id, adminId, allow = () => {}) {
 }
 
 async function checkUpload(id, allow = () => {}) {
-  const row = await transaction(client => themes.lockLine(client, id));
-  allow(row);
+  const row = await transaction(async client => {
+    const found = await themes.lockLine(client, id);
+    await allow(found, client);
+    return found;
+  });
   if (!row.upload_path) throw reject(409, 'Upload the zip first.');
   await checkPackage(await storage.openFile(row.upload_path), row.order_number);
   const { rowCount } = await pool.query('UPDATE theme_orders SET upload_checked=TRUE WHERE id=$1 AND upload_path=$2', [id, row.upload_path]);
@@ -50,9 +54,12 @@ async function release(client, row, vinLast4, adminId) {
   themes.requirePaid(row);
   if (!row.upload_path || !row.upload_checked) throw reject(409, 'Upload the zip first.');
   if (vinLast4 !== row.vin.slice(-4)) throw reject(409, 'The VIN on this order changed. Refresh the list.');
-  await client.query("UPDATE theme_orders SET state='ready',file_path=upload_path,upload_path=NULL,upload_checked=FALSE WHERE id=$1", [row.id]);
+  // Someone who already had files gets the email about the new version instead.
+  const version = await versions.latest(client);
+  const isNewVersion = Boolean(row.file_path && version && row.release_id !== version.id);
+  await client.query("UPDATE theme_orders SET state='ready',file_path=upload_path,upload_path=NULL,upload_checked=FALSE,release_id=$2 WHERE id=$1", [row.id, version?.id || null]);
   await client.query('DELETE FROM theme_update_drafts WHERE theme_order_id=$1', [row.updates_id]);
-  await themes.queueEmail(client, row.id, 'ready');
+  await themes.queueEmail(client, row.id, isNewVersion ? 'update' : 'ready');
   const { rowCount: unfinished } = await client.query(
     `SELECT 1 FROM order_items i LEFT JOIN theme_orders t ON t.order_item_id=i.id
      WHERE i.order_id=$1 AND t.state IS DISTINCT FROM 'ready' LIMIT 1`, [row.order_id]
