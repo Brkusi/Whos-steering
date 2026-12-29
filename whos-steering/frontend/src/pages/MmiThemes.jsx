@@ -14,7 +14,7 @@ import { SUPPORTED, checkVin } from '../lib/mmiFit';
 import { GOLD_WAIT } from '../lib/mmiRules';
 import { themeProduct } from '../lib/mmiThemePrice';
 import {
-  EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, SCREENS, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEMES_WAITLIST,
+  EXAMPLE_CARS, FEATURED_THEMES, GAUGES_WAITLIST, INSTALL_PATH, PHOTO_GUIDE, SCREENS, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEMES_WAITLIST,
   THEME_OPTIONS, bootImage, carImage, orderedCarName, themeAlt, themeCar, themeImage, themeLoop, themeMoney,
 } from '../lib/mmiThemes';
 import './MmiThemes.css';
@@ -241,6 +241,7 @@ function PhotoGuide() {
   return <section id="photos"><div className="mmi-photo-panel">
     <h2>Your <b>Platinum photos</b></h2>
     <p>Six angles give us the details we need to recreate your car, wheels and engine bay. You send them from your account right after you order.</p>
+    <a className="mmi-secondary" href={PHOTO_GUIDE} target="_blank" rel="noopener">See the photo guide (PDF)</a>
     <ol className="mmi-angles">{photos.map(photo => <li key={photo.id}><strong>{photo.label}</strong>{photo.help}</li>)}</ol>
     <h3>Before you shoot</h3>
     <ul><li>Park the car, keep the wheels straight and turn on the daytime running lights and taillights.</li><li>Shoot in open shade or soft daylight, without flash, glare or wet pavement.</li><li>Use a plain background and leave space around the whole car in photos 1 to 5.</li><li>Use the original photos, at least 3,000 pixels wide if you can. No filters and no portrait blur.</li></ul>

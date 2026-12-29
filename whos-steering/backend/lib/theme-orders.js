@@ -192,11 +192,13 @@ async function workStarted(client, orderId) {
   return (await client.query("SELECT 1 FROM theme_orders WHERE order_id=$1 AND state IN ('preparing','ready') LIMIT 1", [orderId])).rowCount > 0;
 }
 
+const PHOTO_GUIDE = `<a href="${SITE}/mmi-themes/platinum-photo-guide.pdf">See the photo guide (PDF)</a>`;
+
 function customerEmail(kind, row) {
   const [subject, body, button] = {
-    photos: ['We need a better photo of your car', `Please log in and replace the photo. ${escapeHtml(row.photo_request || '')}`, 'Replace the photo'],
+    photos: ['We need a better photo of your car', `Please log in and replace the photo. ${escapeHtml(row.photo_request || '')}</p><p>${PHOTO_GUIDE} for the right angles.`, 'Replace the photo'],
     paid: ['We are preparing your theme files', `We are preparing your files. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. We will email you when they are ready to download.${row.tier === 'gold' ? ' It can take up to 12 hours after your payment, but it is typically quick.' : ''}`, 'View your order'],
-    ...(row.tier === 'platinum' && !row.update_photos && { paid: ['Send us the photos of your car', 'Thank you for your Platinum order. Please log in and send us six photos of your car. We make your artwork from them within 12 to 24 business hours after they arrive.', 'Send your photos'] }),
+    ...(row.tier === 'platinum' && !row.update_photos && { paid: ['Send us the photos of your car', `Thank you for your Platinum order. Please log in and send us six photos of your car. We make your artwork from them within 12 to 24 business hours after they arrive.</p><p>${PHOTO_GUIDE} before you take them.`, 'Send your photos'] }),
     ready: ['Your theme files are ready', `Download your theme files, factory restore file and SD card instructions from your account. The files are for the Audi with VIN ending ${row.vin.slice(-4)}.`, 'Go to your account'],
     vin_problem: ['Please check your VIN', `There is a problem with the VIN on your order. It ends in ${row.vin.slice(-4)}. Please log in and check it, so we can prepare your files.`, 'Check your VIN'],
   }[kind];

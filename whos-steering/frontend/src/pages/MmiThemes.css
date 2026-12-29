@@ -178,6 +178,7 @@
 .mmi-order .mmi-order-step { padding: 22px 0; }
 .mmi-order-step + .mmi-order-step { border-top: 1px solid var(--rule); }
 .mmi-order-step .mmi-secondary { margin-top: 14px; }
+.mmi-photo-panel .mmi-secondary { margin: 6px 0 24px; }
 .mmi-order-step .mmi-order-details { margin-top: 20px; }
 .mmi-required { color: #ff7373; }
 .mmi-order-step .mmi-package-note { margin: 12px 0 0; }

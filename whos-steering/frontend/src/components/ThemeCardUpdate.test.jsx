@@ -50,6 +50,9 @@ test('only cards that can be updated offer it, and payment waits for all six pho
   await click(button('Update the look, $19.99'));
   expect(host.querySelectorAll('.theme-photo')).toHaveLength(6);
   expect(host.textContent).toContain('1 photo still missing.');
+  const guide = [...host.querySelectorAll('.theme-update a')].find(link => link.textContent.includes('photo guide'));
+  expect(guide.target).toBe('_blank');
+  expect(require('node:fs').existsSync(`public${guide.getAttribute('href')}`)).toBe(true);
   expect(host.textContent).toContain('Test refund rule');
   expect(button('Continue to payment').disabled).toBe(true);
 });

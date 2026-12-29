@@ -5,6 +5,8 @@ export const THEME_OPTIONS = options;
 export const SUPPORT_EMAIL = 'service@whossteering.com';
 export const THEMES_PATH = '/products/audi-mmi-3g-themes';
 export const INSTALL_PATH = '/products/audi-mmi-3g-themes/install';
+// Example pictures and rules for the six Platinum photos. The emails in backend/lib/theme-orders.js link to it too.
+export const PHOTO_GUIDE = '/mmi-themes/platinum-photo-guide.pdf';
 export const THEMES_WAITLIST = 'audi-mmi-themes';
 export const GAUGES_WAITLIST = 'mmi-active-gauges';
 
