@@ -638,6 +638,15 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.deepEqual(emails.map(mail => mail.to), [['admin@example.com']]);
     assert.equal((await mine()).find(row => row.id === gold.id).version, null);
 
+    // The helper can write it down too: the same name keeps one version, and nobody gets an email.
+    assert.equal((await help('version', { name: 'Version 1.1', changes: 'x' }, buyer)).status, 401);
+    assert.equal((await help('version', { name: 'Version 1.1', changes: '' })).status, 400);
+    emails.length = 0;
+    assert.equal((await help('version', { name: 'Version 1.1', changes: 'Themes in the main menu\nA & B' })).status, 200);
+    assert.equal((await pool.query('SELECT 1 FROM theme_releases')).rowCount, 1);
+    await flushEmails();
+    assert.equal(emails.length, 0);
+
     // The old file stays until the new one is released.
     assert.deepEqual(await only(), [gold.orderNumber, other.orderNumber]);
     assert.equal((await help(`${gold.id}/upload`, { vin: VIN })).status, 409);

@@ -151,6 +151,19 @@ router.get('/updates', handle(async () => {
   };
 }));
 
+// Writes down what is new, so one press in the helper can do a whole update.
+// It sends nothing, and the same name again only changes the words.
+router.post('/version', handle(async req => {
+  const { name, changes } = versions.read(req.body);
+  await transaction(async client => {
+    await client.query('LOCK TABLE theme_releases IN SHARE ROW EXCLUSIVE MODE');
+    const now = await versions.latest(client);
+    if (now?.name === name) await client.query('UPDATE theme_releases SET changes=$2 WHERE id=$1', [now.id, changes]);
+    else await client.query('INSERT INTO theme_releases(name,changes) VALUES($1,$2)', [name, changes]);
+  });
+  return { ok: true };
+}));
+
 // Also hands out the file the customer has now, so the helper can tell what changed.
 router.post('/updates/:id/start', handle(async req => transaction(async client => {
   const row = await themes.lockLine(client, req.params.id);
