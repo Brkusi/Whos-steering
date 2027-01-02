@@ -486,9 +486,12 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal([...intents.values()].at(-1).amount, 7199);
 
     emails.length = 0;
-    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum' } }));
+    for (const missing of ['color', 'optics']) assert.equal((await checkout(buyer, [line({ config: { ...PICK, [missing]: undefined } })])).status, 400);
+    const [platinum] = await buy(line({ price: 119.99, config: { ...PICK, tier: 'platinum', color: undefined, optics: undefined } }));
+    assert.equal(platinum.detail, 'Audi A6 2012–2015');
     await flushEmails();
     assert.equal(emails.filter(mail => /Send us the photos/.test(mail.subject)).length, 1);
+    assert.match(emails.find(mail => /Send us the photos/.test(mail.subject)).html, /whossteering\.com\/mmi-themes\/platinum-photo-guide\.pdf/);
     assert.equal(platinum.needsPhotos, true);
     assert.equal((await call('POST', `/api/theme-orders/${platinum.id}/update`, buyer, { note: '' })).status, 400);
     assert.equal((await sendPhotos(platinum.id)).status, 200);
@@ -497,6 +500,8 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await act(platinum.id, 'photos-again', { reason: 'The <b>wheel</b> is blurry' })).status, 200);
     await flushEmails();
     assert.match(emails.at(-1).subject, /better photo/);
+    assert.match(emails.at(-1).html, /platinum-photo-guide\.pdf/);
+    assert.doesNotMatch(emails.at(-1).html, /<b>wheel/);
     assert.deepEqual((await find(platinum.id)).update.photos.length, 6);
     assert.equal((await sendPhotos(platinum.id)).status, 200);
     assert.equal((await deliver(platinum)).status, 200);

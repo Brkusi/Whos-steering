@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { apiFetch } from '../lib/api';
-import { THEME_OPTIONS, isUpdateItem, themeMoney } from '../lib/mmiThemes';
+import { PHOTO_GUIDE, THEME_OPTIONS, isUpdateItem, themeMoney } from '../lib/mmiThemes';
 import { themeProduct } from '../lib/mmiThemePrice';
 import { putFile } from '../lib/putFile';
 import { shrinkPhoto } from '../lib/photo';
@@ -86,6 +86,7 @@ export default function ThemeCardUpdate({ order, onClose, onSent }) {
     {order.photoRequest && <p className="theme-photo-request"><strong>We need a better photo:</strong> {order.photoRequest}</p>}
     <p>{intro}</p>
     <p>Shoot in open shade or soft daylight, with nothing in front of the car. Only the wheel photo is a close-up; the others show the whole car.</p>
+    <div className="theme-orders-actions"><a className="btn-outline" href={PHOTO_GUIDE} target="_blank" rel="noopener">See the photo guide (PDF)</a></div>
     <ul className="theme-photos">{photos.map(photo => <PhotoSlot key={photo.id} orderId={order.id} photo={photo} added={added.includes(photo.id)}
       onAdded={(id, on) => setAdded(now => (on ? [...now.filter(other => other !== id), id] : now.filter(other => other !== id)))}
       onBusy={change => setSending(count => count + change)} />)}</ul>

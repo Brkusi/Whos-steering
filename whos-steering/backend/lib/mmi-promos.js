@@ -5,6 +5,8 @@ const NAMED_MMI_PROMOS = new Map([
   ['4a76b9d3b2262f93f2277571a5acd50afd3e80b84c089056ecd46b3687c21835', 50],
   ['8fb6d5f37e8055ce720bd0b1d56587f88c0071f285966ba17e72b2b12672aa73', 15],
   ['9d9a67a66df1a0220ff159e55c68492b5d41f7c821c58337f939f292dacf2c78', 15],
+  ['1d28a3fbdff84f25dc91838dc967fbb57f5ccbaffc38c666b0d0b56503afad41', 30],
+  ['b8a98203ec9d769d748b532cd77e452e31270cff2369717171175462fb1c0770', 30],
 ]);
 
 const hashPromo = code => createHash('sha256').update(code).digest('hex');
