@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { apiFetch } from '../lib/api';
 import { INSTALL_PATH, SUPPORT_EMAIL, THEMES, THEMES_PATH, THEME_OPTIONS, orderImage, themeImage, themeMoney } from '../lib/mmiThemes';
 import { canWriteCards } from '../lib/sdCard';
+import InstallVideos from './InstallVideos';
 import SdCardFiles from './SdCardFiles';
 import SdCardSteps, { OneCardEach } from './SdCardSteps';
 import { GOLD_WAIT } from '../lib/mmiRules';
@@ -69,6 +70,8 @@ function ThemeDownload({ order, onChanged }) {
     {order.version && <details className="theme-sd"><summary>What’s new in {order.version.name}</summary><ul>{order.version.changes.map(change => <li key={change}>{change}</li>)}</ul><p>Have an older version in your car? Get your theme again and install it over the old one.</p></details>}
     {(order.state === 'ready' || order.restoreFile) && <SdCardFiles order={order} />}
     </div></div>
+    {!['waiting_payment', 'refunded', 'stopped'].includes(order.state) && <details className="theme-sd"><summary>Watch how to install your theme</summary>
+      <InstallVideos start={order.sdCard ? 'card' : undefined}><p>The videos have no sound. You can also <Link to={`${INSTALL_PATH}?car=${order.car}`}>read all the steps</Link>.</p></InstallVideos></details>}
     {order.restoreFile && <details className="theme-sd"><summary>How to get your SD cards ready</summary>
       <p>The restore card brings back the original Audi look. It is one file for every car.</p><OneCardEach /><SdCardSteps button={canWriteCards()} /></details>}
     {(order.state === 'ready' || order.restoreFile) && <p>In the car: {order.state === 'ready' && <><Link to={`${INSTALL_PATH}?car=${order.car}`}>install the theme</Link>{order.restoreFile && ' or '}</>}{order.restoreFile && <Link to={`${INSTALL_PATH}?car=${order.car}#restore`}>go back to the original look</Link>}</p>}

@@ -5,6 +5,7 @@ const pool = require('../db/pool');
 const { mailReady, sendEmail } = require('./mail');
 const { SITE, escapeHtml, emailHeading, emailButton, emailOrderNumber } = require('./email-theme');
 const options = require('../../frontend/src/lib/mmiThemeOptions.json');
+const installVideos = require('../../frontend/src/lib/installVideos.json');
 const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
 const { sanitizeText } = require('./security');
@@ -195,6 +196,14 @@ async function workStarted(client, orderId) {
 
 const PHOTO_GUIDE = `<a href="${SITE}/mmi-themes/platinum-photo-guide.pdf">See the photo guide (PDF)</a>`;
 
+// For every customer, with a download or a prebuilt card. The card needs no computer, so its own video comes first.
+function videoLinks(row) {
+  const link = ({ id, label }) => `<a href="${SITE}/products/audi-mmi-3g-themes/install?car=${escapeHtml(row.car)}&amp;video=${id}#video">${label}</a>`;
+  const card = installVideos.find(video => video.id === 'card');
+  const download = installVideos.filter(video => video !== card).map(link).join(', ');
+  return `<h2>Watch how to install it</h2>${row.sd_card ? `<p>With the card we ship to you: ${link(card)}</p><p>With the download: ${download}</p>` : `<p>Choose your device: ${download}</p>`}`;
+}
+
 function customerEmail(kind, row) {
   if (kind === 'update') return versions.updateEmail({ ...row, detail: themeDetail(row) }, { name: row.version_name, changes: row.version_changes });
   const [subject, body, button] = {
@@ -206,7 +215,7 @@ function customerEmail(kind, row) {
   }[kind];
   return {
     subject,
-    html: `${emailHeading(subject)}<p>${emailOrderNumber(row.order_number)}</p><p>${escapeHtml(themeDetail(row))}</p><p>${body}</p>${emailButton(button, `${SITE}/account`)}<p style="font-size:14px;margin:0">Need help? <a href="mailto:service@whossteering.com">Contact support</a>.</p>`,
+    html: `${emailHeading(subject)}<p>${emailOrderNumber(row.order_number)}</p><p>${escapeHtml(themeDetail(row))}</p><p>${body}</p>${emailButton(button, `${SITE}/account`)}${['paid', 'ready'].includes(kind) ? videoLinks(row) : ''}<p style="font-size:14px;margin:0">Need help? <a href="mailto:service@whossteering.com">Contact support</a>.</p>`,
   };
 }
 

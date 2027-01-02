@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { INSTALL_PATH, SUPPORT_EMAIL, THEMES_PATH, THEME_OPTIONS, orderedCarName, themeCar } from '../lib/mmiThemes';
 import SdCardSteps, { OneCardEach } from '../components/SdCardSteps';
+import InstallVideos from '../components/InstallVideos';
 import { useHashScroll } from '../lib/useHashScroll';
 import './MmiThemes.css';
 
@@ -22,10 +23,12 @@ export default function MmiInstall() {
     <h1>Install your themes</h1>
     <p>You need the download from your <Link to="/account">account</Link>, an SD card and a parked car. If we shipped you a prebuilt card, start with “In the car”. The install takes up to 35 minutes, and the MMI must stay on the whole time.</p>
     <div className="theme-form" style={{ margin: '26px 0 10px', maxWidth: 420 }}><div><label className="fl" htmlFor="install-car">Your car</label><select className="fi" id="install-car" value={carId} onChange={event => setCarId(event.target.value)}><option value="">Choose your car to see its restart keys</option>{THEME_OPTIONS.cars.map(item => <option key={item.id} value={item.id}>{orderedCarName(item)}</option>)}</select></div></div>
+    <h2 id="video">Watch how it works</h2>
+    <InstallVideos start={params.get('video')}><p>The videos have no sound. The same steps are written below.</p></InstallVideos>
     <h2 id="sd-card">Get the SD card ready</h2>
     <p>These steps take you from the zip you downloaded to a finished card. They are the same for the theme and the restore file.</p>
     <OneCardEach />
-    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you. Other browsers, such as Brave, Firefox and Safari, can’t write to a card.</p>
+    <p>In Chrome or Edge on a computer, “Put on SD card” in your account does steps 3 and 4 for you. Other browsers, such as Brave, Firefox and Safari, and phones don’t have that button.</p>
     <SdCardSteps />
     <p className="theme-keys"><strong>Is your card ready?</strong> Theme card: <Link to={here('#in-the-car')}>install it in the car</Link>. Restore card: <Link to={here('#restore')}>go back to the original look</Link>.</p>
     <h2 id="in-the-car">In the car</h2>

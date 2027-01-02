@@ -58,7 +58,7 @@ test('only cards that can be updated offer it, and payment waits for all six pho
 });
 
 test('a finished order offers the theme and the restore card with the steps', async () => {
-  orders = [{ ...ORDER, update: null, restoreFile: true }, { ...ORDER, id: 'card-2', update: null, state: 'refunded', restoreFile: true }, { ...ORDER, id: 'card-3', update: null, state: 'preparing', restoreFile: false }];
+  orders = [{ ...ORDER, update: null, sdCard: true, restoreFile: true }, { ...ORDER, id: 'card-2', update: null, state: 'refunded', restoreFile: true }, { ...ORDER, id: 'card-3', update: null, state: 'preparing', restoreFile: false }];
   await mount(<ThemeDownloads />);
   const picture = host.querySelector('.theme-order-screen img').getAttribute('src');
   expect(picture).toBe('/mmi-themes/orders/a6/mythos-black/black-optics.webp');
@@ -70,12 +70,14 @@ test('a finished order offers the theme and the restore card with the steps', as
   expect(ready).toContain('can’t be on the same card');
   expect(refunded).not.toMatch(/ThemeDownload zip/);
   expect(refunded).toContain('Restore cardDownload zipHow to put this zip on your SD card');
+  const videos = [...host.querySelectorAll('.theme-download')].map(card => card.querySelector('video')?.getAttribute('src'));
+  expect(videos).toEqual(['/mmi-themes/install/card.mp4', undefined, '/mmi-themes/install/windows.mp4']);
   const steps = [...host.querySelectorAll('.theme-zip a')].map(link => link.getAttribute('href'));
   expect(steps).toEqual(Array(3).fill('/products/audi-mmi-3g-themes/install?car=a6#sd-card'));
   expect(preparing).not.toContain('Download');
   expect(button('Put on SD card')).toBeUndefined();
   expect(ready).toContain('Open this page in Chrome or Edge on a computer. Brave,');
-  expect(preparing).not.toContain('Chrome or Edge');
+  expect(preparing).not.toContain('Open this page in Chrome');
   await click(host.querySelector('[aria-label="Download the restore card zip"]'));
   expect(apiFetch).toHaveBeenCalledWith('/api/theme-orders/card-1/restore-download', { method: 'POST' });
 });

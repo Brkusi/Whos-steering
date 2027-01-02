@@ -53,7 +53,7 @@ function updateEmail(row, version) {
       ${emailButton('Get the update', `${SITE}/account`)}
       <p>You don’t need to go back to the original Audi look first. The files are for the Audi with VIN ending ${escapeHtml(row.vin.slice(-4))}.</p>
       <p>Happy with what you have? Then you don’t need to do anything.</p>
-      <p style="font-size:14px;margin:0"><a href="${SITE}/products/audi-mmi-3g-themes/install?car=${escapeHtml(row.car)}">All install steps</a>. Need help? <a href="mailto:service@whossteering.com">Contact support</a>.</p>`,
+      <p style="font-size:14px;margin:0"><a href="${SITE}/products/audi-mmi-3g-themes/install?car=${escapeHtml(row.car)}">All install steps</a>. <a href="${SITE}/products/audi-mmi-3g-themes/install?car=${escapeHtml(row.car)}#video">Watch a first install</a>. Need help? <a href="mailto:service@whossteering.com">Contact support</a>.</p>`,
   };
 }
 
