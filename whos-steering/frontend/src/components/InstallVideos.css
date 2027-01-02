@@ -1,0 +1,15 @@
+.install-videos { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 20px 32px; align-items: start; margin: 18px 0; }
+.install-videos video { display: block; width: 100%; height: auto; aspect-ratio: 9 / 16; border: 1px solid #424242; background: #0b0c0e; }
+.install-videos video:focus-visible { outline: 3px solid var(--y); outline-offset: 3px; }
+.install-video-choices { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+.install-videos .install-video-choices button { min-height: 46px; padding: 10px 16px; border: 1px solid #6b6e75; background: transparent; color: #fafafa; font: 700 15px/1.2 Arial, sans-serif; cursor: pointer; }
+.install-videos .install-video-choices button span { color: #b4b6bb; font-weight: 400; }
+.install-videos .install-video-choices button:hover { border-color: var(--y); }
+.install-videos .install-video-choices[role] button[aria-pressed=true] { border-color: var(--y); background: var(--y); color: #101010; }
+.install-videos .install-video-choices[role] button[aria-pressed=true] span { color: #101010; }
+.install-videos .install-video-choices button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+@media (max-width: 640px) {
+  .install-videos { grid-template-columns: minmax(0, 1fr); }
+  .install-videos > div { order: -1; }
+  .install-videos video { max-width: 320px; margin: 0 auto; }
+}

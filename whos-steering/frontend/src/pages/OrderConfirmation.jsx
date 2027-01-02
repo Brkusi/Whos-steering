@@ -3,7 +3,7 @@ import { useSearchParams, useNavigate } from 'react-router-dom';
 import { useCart } from '../context';
 import { useAuth } from '../context';
 import { apiFetch } from '../lib/api';
-import { isThemeItem, isThemeName } from '../lib/mmiThemes';
+import { INSTALL_PATH, isThemeItem, isThemeName } from '../lib/mmiThemes';
 
 const SUCCESS_ORDER_STATUSES = [
   'paid',
@@ -187,7 +187,7 @@ export default function OrderConfirmation() {
             </div>
 
             <div style={{ fontSize: 14, color: 'var(--t)', lineHeight: 1.9, marginBottom: 18 }}>
-              {hasThemes && <>Your MMI package: we lock your files to your VIN and email you when they are ready. Gold can take up to 12 hours, but it is typically quick. With Platinum, <Link to="/account">send us your six photos in your account</Link> first if you haven’t yet.<br /></>}
+              {hasThemes && <>Your MMI package: we lock your files to your VIN and email you when they are ready. Gold can take up to 12 hours, but it is typically quick. With Platinum, <Link to="/account">send us your six photos in your account</Link> first if you haven’t yet. <Link to={`${INSTALL_PATH}#video`}>Watch how to install it</Link> while you wait.<br /></>}
               {!downloadsOnly && <>🛡 Your wheel order is confirmed.<br />
               ⏱ Made-to-order wheels typically take <strong style={{ color: 'var(--w)' }}>3–5 weeks</strong> to build; in-stock wheels do not require a custom build.<br /></>}
               📧 For inquiries contact <a href="mailto:service@whossteering.com" style={{ color: 'var(--y)', textDecoration: 'none' }}>service@whossteering.com</a>

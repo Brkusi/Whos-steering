@@ -113,3 +113,7 @@ Cars, years, colors and trims: `frontend/src/lib/mmiThemeOptions.json`, used by 
 ## Tests
 
 `npm test` in `frontend`. In `backend`, `TEST_DATABASE_URL=... node --test test/*.test.js` also runs the full order flow; that database is wiped, so use an empty throwaway one.
+
+## Install videos
+
+`frontend/public/mmi-themes/install/` holds the silent install videos (720 x 1280) and their still pictures: Windows, Mac, iPhone, Android and one for prebuilt cards, which shows only the steps in the car. `frontend/src/lib/installVideos.json` lists them for the pages and for the emails, so a video is added or taken away there. They are on the theme page, the install page and every paid order in the account. The "paid" and "ready" emails link to each of them on the install page (`?car=…&video=…#video`), with the prebuilt card's video first for customers who bought one. The same steps are written in `components/SdCardSteps.jsx`: change both together.

@@ -10,7 +10,7 @@ export default function CompatibilityCheck() {
       <p>Put our free check on an SD card and insert it in your Audi. The MMI screen tells you if our themes will run on it. The check only reads: it changes nothing in the car, needs no restart and does not read your VIN.</p>
       <a className="mmi-secondary" href={COMPATIBILITY_CHECK} download>Download the free check</a>
       <ol>
-        <li><strong>Get the card ready on a computer.</strong> Format an SD card as FAT32 and copy everything inside the zip onto it. The full steps are below.</li>
+        <li><strong>Get the card ready.</strong> Format an SDHC card, 4 to 32 GB, as FAT32 and copy everything inside the zip onto it. The full steps are below.</li>
         <li><strong>Park the car and turn the MMI on.</strong> Wait 3 full minutes. The MMI ignores a card that goes in too early.</li>
         <li><strong>Insert the card.</strong> The result shows within about a minute.</li>
         <li><strong>Read the result.</strong> Press any key on the MMI to close it, then take the card out.</li>

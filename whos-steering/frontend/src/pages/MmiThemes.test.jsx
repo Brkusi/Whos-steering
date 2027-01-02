@@ -12,6 +12,7 @@ import { apiFetch } from '../lib/api';
 import { AuthProvider, CartProvider } from '../context';
 import { COMPATIBILITY_CHECK, INSTALL_PATH, THEMES, THEMES_PATH, THEME_OPTIONS, bootImage, carImage, themeMoney } from '../lib/mmiThemes';
 import { originalScreensReady } from '../lib/mmiThemeSettings';
+import installVideos from '../lib/installVideos.json';
 import { seoForRoute } from '../lib/seoCatalog';
 
 jest.mock('../lib/api', () => ({ apiFetch: jest.fn(), authToken: () => global.sessionStorage.getItem('ws_token'), warmAccountService: jest.fn() }));
@@ -215,6 +216,20 @@ test('the install page shows only the restart keys of the chosen car', async () 
   expect(host.textContent).not.toContain('Hold TONE');
 });
 
+test('the install videos wait for the visitor, and an email link opens the right one', async () => {
+  await mount(<MmiInstall />, `${INSTALL_PATH}?car=s8&video=card#video`);
+  const video = () => host.querySelector('#video + .install-videos video');
+  expect(video().getAttribute('src')).toBe('/mmi-themes/install/card.mp4');
+  expect(video().autoplay).toBe(false);
+  expect(video().getAttribute('preload')).toBe('none');
+  const choices = [...host.querySelectorAll('.install-video-choices button')];
+  expect(choices.map(item => item.textContent)).toEqual(['Windows 1:03', 'Mac 1:09', 'iPhone 1:13', 'Android 1:14', 'Prebuilt card 0:33']);
+  act(() => choices[1].click());
+  expect(video().getAttribute('src')).toBe('/mmi-themes/install/mac.mp4');
+  expect(choices[1].getAttribute('aria-pressed')).toBe('true');
+  installVideos.forEach(({ id }) => ['mp4', 'webp'].forEach(type => expect(existsSync(`public/mmi-themes/install/${id}.${type}`)).toBe(true)));
+});
+
 test('the slider moves by keyboard and shows the original Audi screen', async () => {
   await mount(<ThemeSlider theme={THEMES[0]} />);
   const slider = host.querySelector('[role="slider"]');
@@ -250,7 +265,7 @@ test('the start-up animation of the chosen car plays by itself and can be paused
   type(host.querySelector('#mmi-optics'), 'Aluminium optics');
   const wanted = bootImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(wanted);
-  expect(host.querySelector('video')).toBeNull();
+  expect(inBuy().querySelector('video')).toBeNull();
   act(() => inBuy().querySelector('[aria-label="Pause moving pictures"]').click());
   const still = carImage({ car: 's8-plus', color: 'Glacier White Metallic', optics: 'Aluminium optics' });
   expect(inBuy().querySelector('img').getAttribute('src')).toBe(still);

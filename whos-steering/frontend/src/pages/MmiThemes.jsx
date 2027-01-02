@@ -6,6 +6,7 @@ import { ProductWaitlist, WaitlistUnsubscribe } from '../components/ProductWaitl
 import CompatibilityCheck from '../components/CompatibilityCheck';
 import MmiRule from '../components/MmiRule';
 import MotionButton from '../components/MotionButton';
+import InstallVideos from '../components/InstallVideos';
 import ThemeSlider from '../components/ThemeSlider';
 import { checkedVin } from '../components/ThemeVinFields';
 import { useMotion } from '../lib/motion';
@@ -339,7 +340,7 @@ export default function MmiThemes() {
     ['Where do I get my files and updates?', <>In <Link to="/account">your account</Link>. Your installer appears there when it is ready, and we email you. With Gold, it can take up to 12 hours after your payment, but it is typically quick. With Platinum, allow 12–24 business hours after your six photos are in. V1 updates are included at no additional cost.</>],
     ['How do I upgrade from Gold?', <>Sign in to the account you bought Gold with. Next to your order, you can upgrade for {themeMoney(upgrade.priceCents)}.</>],
     ['I changed my car. Can the screen change, too?', <>Yes, with Platinum. Choose “Update the look” in your account, send the same six photos again, and get a new download for {themeMoney(THEME_OPTIONS.update.priceCents)}.</>],
-    ['How long does the install take?', <>Up to 35 minutes, with the car parked and the MMI on the whole time. See <Link to={INSTALL_PATH}>all the steps</Link>.</>],
+    ['How long does the install take?', <>Up to 35 minutes, with the car parked and the MMI on the whole time. <a href="#install">Watch the install videos</a> or see <Link to={INSTALL_PATH}>all the steps</Link>.</>],
     ['What if “Install complete” never appears?', <>Leave the card in and the MMI on. If nothing changes after 35 minutes, contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> with your order number and your MMI software version.</>],
     ['How do I go back to the original look?', <>With the restore card. It puts Audi’s own screens back and removes everything we added. The file is in your account with every order, with <Link to={`${INSTALL_PATH}#restore`}>steps to use it</Link>. You can also add a <a href="#delivery">ready-made restore card</a> for {themeMoney(restoreCard.priceCents)} (optional), with free shipping within the contiguous U.S.</>],
     CONFIRMED_IN_CAR.spanishAndFrench && ['Which languages are included?', 'English, Spanish and French. The themes follow the language set in the MMI.'],
@@ -380,8 +381,9 @@ export default function MmiThemes() {
       <PhotoGuide />
       <GoldUpgrade />
       <section id="install"><h2>Set up your <b>SD card</b></h2>
-        <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, use File Explorer.</p>
+        <p>With a prebuilt card, start at step 3. For the download, use an empty full-size <strong>4–32 GB SDHC card</strong>, formatted as <strong>FAT32</strong>. Formatting erases the card. On a Mac, use Disk Utility. On Windows, use File Explorer. On an iPhone, use Files, and on Android, use Settings.</p>
         <p><a href="https://www.google.com/search?q=full+size+16GB+32GB+SDHC+SD+memory+card+near+me" target="_blank" rel="noopener noreferrer">Find the right SD card near me ↗</a></p>
+        <InstallVideos><p>The videos have no sound. The same steps are written below.</p></InstallVideos>
         <ol>
           <li>Download the theme from <Link to="/account">your account</Link> and unzip it. The restore card file is there as well. Put it on a second card, never on the same one.</li>
           <li>In Chrome or Edge on a computer, “Put on SD card” in your account does this for you. Otherwise copy everything in it straight onto the card, not inside a folder. Eject the card safely.</li>

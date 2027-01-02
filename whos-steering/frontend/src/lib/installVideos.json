@@ -1,0 +1,7 @@
+[
+  { "id": "windows", "label": "Windows", "seconds": 63 },
+  { "id": "mac", "label": "Mac", "seconds": 69 },
+  { "id": "iphone", "label": "iPhone", "seconds": 73 },
+  { "id": "android", "label": "Android", "seconds": 74 },
+  { "id": "card", "label": "Prebuilt card", "seconds": 33 }
+]

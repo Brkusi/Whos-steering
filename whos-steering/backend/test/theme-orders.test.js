@@ -270,6 +270,8 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.deepEqual(emails[0].to, ['buyer@example.com']);
     assert.match(emails[0].html, /VIN ending 0001/);
     assert.match(emails[0].html, /up to 12 hours after your payment, but it is typically quick/);
+    assert.match(emails[0].html, /install\?car=\w[\w-]*&amp;video=windows#video">Windows<\/a>, <a[^>]*video=mac#video">Mac<.*video=iphone#video">iPhone<.*video=android#video">Android</);
+    assert.doesNotMatch(emails[0].html, /video=card/);
     assert.doesNotMatch(emails[0].html, new RegExp(VIN));
   });
 
@@ -343,6 +345,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal((await deliver(item)).status, 200);
     await flushEmails();
     assert.equal(emails.filter(mail => /ready/.test(mail.subject)).length, 1);
+    assert.match(emails.find(mail => /ready/.test(mail.subject)).html, /video=windows#video/);
     assert.equal((await pool.query('SELECT status FROM orders WHERE id=$1', [item.orderId])).rows[0].status, 'delivered');
 
     assert.equal((await download(null)).status, 401);
@@ -526,10 +529,16 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
       assert.equal((await checkout(buyer, [card], { shippingAddress })).status, 400);
     }
     const { body } = await checkout(buyer, [card], { shippingAddress: address });
+    await flushEmails();
+    emails.length = 0;
     await webhook(`pi_${intents.size}`);
     const item = (await mine()).find(row => row.orderId === body.orderId);
     assert.equal(item.sdCard, true);
+    await flushEmails();
     assert.equal((await deliver(item)).status, 200);
+    await flushEmails();
+    assert.equal(emails.length, 2);
+    for (const { html } of emails) assert.match(html, /card we ship to you: <a[^>]*video=card#video">.*With the download: <a[^>]*video=windows#video"/);
     const restore = config => line({ price: 104.98, config: { ...PICK, restoreCard: true, ...config } });
     assert.equal((await checkout(buyer, [restore()])).status, 400);
     assert.equal((await checkout(buyer, [restore()], { shippingAddress: address })).status, 200);
@@ -670,7 +679,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal(emails.length, 1);
     assert.deepEqual(emails[0].to, ['buyer@example.com']);
     assert.match(emails[0].subject, /^An update for your MMI themes is ready$/);
-    for (const text of [/is good and keeps working/, /Version 1\.1/, /Themes in the main menu/, /How to install it/, /RS7 \(your car\):<\/strong> press MENU/, /A8 and S8:<\/strong> hold TONE/, /ending 0001/]) assert.match(emails[0].html, text);
+    for (const text of [/is good and keeps working/, /Version 1\.1/, /Themes in the main menu/, /How to install it/, /RS7 \(your car\):<\/strong> press MENU/, /A8 and S8:<\/strong> hold TONE/, /ending 0001/, /#video">Watch a first install</]) assert.match(emails[0].html, text);
     assert.doesNotMatch(emails[0].html, new RegExp(VIN));
     assert.equal(files.has(oldFile), false);
     assert.deepEqual((await mine()).find(row => row.id === gold.id).version, { name: 'Version 1.1', changes: ['Themes in the main menu', 'A & B'] });
