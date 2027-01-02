@@ -670,7 +670,7 @@ test('theme orders from checkout to download', { skip: !process.env.TEST_DATABAS
     assert.equal(emails.length, 1);
     assert.deepEqual(emails[0].to, ['buyer@example.com']);
     assert.match(emails[0].subject, /^An update for your MMI themes is ready$/);
-    for (const text of [/is good and keeps working/, /Version 1\.1/, /Themes in the main menu/, /How to install it/, /press MENU/, /ending 0001/]) assert.match(emails[0].html, text);
+    for (const text of [/is good and keeps working/, /Version 1\.1/, /Themes in the main menu/, /How to install it/, /RS7 \(your car\):<\/strong> press MENU/, /A8 and S8:<\/strong> hold TONE/, /ending 0001/]) assert.match(emails[0].html, text);
     assert.doesNotMatch(emails[0].html, new RegExp(VIN));
     assert.equal(files.has(oldFile), false);
     assert.deepEqual((await mine()).find(row => row.id === gold.id).version, { name: 'Version 1.1', changes: ['Themes in the main menu', 'A & B'] });

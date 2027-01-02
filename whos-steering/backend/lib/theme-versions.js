@@ -7,8 +7,8 @@ const { cars } = require('../../frontend/src/lib/mmiThemeOptions.json');
 const PAID = "('paid','in_build','quality_check','shipped','delivered')";
 const reject = (status, message) => Object.assign(new Error(message), { status });
 const RESTART = {
-  press: 'press MENU, the control knob and the top-right softkey together',
-  hold: 'hold TONE, the control knob and the top-right softkey together, then release',
+  press: ['A6, A7, S6, S7, RS6 and RS7', 'press MENU, the control knob and the top-right softkey together'],
+  hold: ['A8 and S8', 'hold TONE, the control knob and the top-right softkey together, then release'],
 };
 
 // Released orders without the newest version. An order that a paid upgrade or
@@ -31,7 +31,7 @@ function read(body) {
 
 function updateEmail(row, version) {
   const subject = 'An update for your MMI themes is ready';
-  const keys = RESTART[cars.find(car => car.id === row.car).restart];
+  const own = cars.find(car => car.id === row.car).restart;
   const list = (tag, items) => `<${tag} style="margin:0 0 16px;padding-left:22px">${items.map(item => `<li style="margin:0 0 8px">${item}</li>`).join('')}</${tag}>`;
   return {
     subject,
@@ -44,10 +44,12 @@ function updateEmail(row, version) {
         'You can use the same SD card. Erase the old files first, so only the new ones are on it.',
         'Park somewhere safe with enough time. The install can take up to 35 minutes, and the MMI must stay on the whole time.',
         'Turn the MMI on, wait 3 full minutes, then put the card in.',
-        `If the screen asks for a restart, leave the card in and ${keys}. If it doesn’t ask, just let it work.`,
-        `When it says “Install complete”, take the card out and restart the MMI: ${keys}.`,
+        'If the screen asks for a restart, leave the card in and restart the MMI as shown below. If it doesn’t ask, just let it work.',
+        'When it says “Install complete”, take the card out and restart the MMI as shown below.',
         'If it says “Not finished”, restart the MMI, wait 3 minutes and put the card in again. It carries on where it stopped.',
       ])}
+      <h2>How to restart the MMI</h2>
+      ${list('ul', Object.entries(RESTART).map(([way, [models, keys]]) => `<strong>${models}${way === own ? ' (your car)' : ''}:</strong> ${keys}.`))}
       ${emailButton('Get the update', `${SITE}/account`)}
       <p>You don’t need to go back to the original Audi look first. The files are for the Audi with VIN ending ${escapeHtml(row.vin.slice(-4))}.</p>
       <p>Happy with what you have? Then you don’t need to do anything.</p>
