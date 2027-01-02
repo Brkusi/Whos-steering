@@ -46,6 +46,7 @@ function updateEmail(row, version) {
         'Turn the MMI on, wait 3 full minutes, then put the card in.',
         `If the screen asks for a restart, leave the card in and ${keys}. If it doesn’t ask, just let it work.`,
         `When it says “Install complete”, take the card out and restart the MMI: ${keys}.`,
+        'If it says “Not finished”, restart the MMI, wait 3 minutes and put the card in again. It carries on where it stopped.',
       ])}
       ${emailButton('Get the update', `${SITE}/account`)}
       <p>You don’t need to go back to the original Audi look first. The files are for the Audi with VIN ending ${escapeHtml(row.vin.slice(-4))}.</p>
