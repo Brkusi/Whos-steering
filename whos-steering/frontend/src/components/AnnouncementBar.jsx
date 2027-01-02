@@ -1,7 +1,6 @@
 import MotionButton from './MotionButton';
 
 const ITEMS = [
-  '❄ Merry Christmas from Who’s Steering',
   '⚡ Handcrafted to your exact specification',
   '📍 Engineered in Florida · Assembled in New York City',
   '🌍 FREE SHIPPING ON ALL PRODUCTS WORLDWIDE',
@@ -37,13 +36,13 @@ export default function AnnouncementBar() {
 
       <div style={{
         position: 'sticky', top: 0, left: 0, right: 0,
-        height: 32, background: '#123325', zIndex: 1100,
+        height: 32, background: 'var(--y)', zIndex: 1100,
         overflow: 'hidden', display: 'flex', alignItems: 'center',
-        borderBottom: '1px solid #9c5148',
+        borderBottom: '1px solid rgba(0,0,0,.15)',
       }}>
         {/* Fade edges */}
-        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 60, background: 'linear-gradient(to right, #123325, transparent)', zIndex: 2, pointerEvents: 'none' }} />
-        <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 60, background: 'linear-gradient(to left, #123325, transparent)', zIndex: 2, pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 60, background: 'linear-gradient(to right, var(--y), transparent)', zIndex: 2, pointerEvents: 'none' }} />
+        <div style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 60, background: 'linear-gradient(to left, var(--y), transparent)', zIndex: 2, pointerEvents: 'none' }} />
 
         <div className="shipping-promo" aria-label="Free shipping on all products worldwide"><span className="shipping-promo-long">FREE SHIPPING ON ALL PRODUCTS</span><span className="shipping-promo-short" aria-hidden="true">FREE SHIPPING</span></div>
         <div className="ticker-track">
@@ -54,7 +53,7 @@ export default function AnnouncementBar() {
               fontSize: 14,
               fontWeight: 700,
               letterSpacing: .6,
-              color: '#f4ebd7',
+              color: item.toLowerCase().includes('free ')?'#14532d':'#000',
               textTransform: 'uppercase',
               whiteSpace: 'nowrap',
               padding: '0 40px',
