@@ -9,6 +9,7 @@ const { normalizeVin, isAudiVin } = require('../../frontend/src/lib/vin');
 const { isThemeType, themeProduct } = require('../../frontend/src/lib/mmiThemePrice');
 const { sanitizeText } = require('./security');
 const updates = require('./theme-updates');
+const versions = require('./theme-versions');
 const { registerMmiPromos } = require('./mmi-promos');
 
 const PAID_STATUSES = ['paid', 'in_build', 'quality_check', 'shipped', 'delivered'];
@@ -28,7 +29,7 @@ const themeDetail = line => `${line.is_test ? 'TEST ORDER · ' : ''}${[carLabel(
 let initialization;
 function initialize() {
   initialization ||= (async () => {
-    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql', '20261226_theme_packages.sql', '20261226_theme_restore.sql', '20261226_theme_helper.sql', '20261226_theme_test_order.sql', '20261227_mmi_promos.sql']
+    const migrations = await Promise.all(['20261226_theme_orders.sql', '20261226_theme_updates.sql', '20261226_theme_packages.sql', '20261226_theme_restore.sql', '20261226_theme_helper.sql', '20261226_theme_test_order.sql', '20261227_mmi_promos.sql', '20261229_theme_releases.sql']
       .map(name => fs.readFile(path.join(__dirname, '../db/migrations', name), 'utf8')));
     await transaction(async client => {
       await client.query('SELECT pg_advisory_xact_lock(8391207)');
@@ -195,6 +196,7 @@ async function workStarted(client, orderId) {
 const PHOTO_GUIDE = `<a href="${SITE}/mmi-themes/platinum-photo-guide.pdf">See the photo guide (PDF)</a>`;
 
 function customerEmail(kind, row) {
+  if (kind === 'update') return versions.updateEmail({ ...row, detail: themeDetail(row) }, { name: row.version_name, changes: row.version_changes });
   const [subject, body, button] = {
     photos: ['We need a better photo of your car', `Please log in and replace the photo. ${escapeHtml(row.photo_request || '')}</p><p>${PHOTO_GUIDE} for the right angles.`, 'Replace the photo'],
     paid: ['We are preparing your theme files', `We are preparing your files. They are locked to the car with the VIN ending ${row.vin.slice(-4)}. We will email you when they are ready to download.${row.tier === 'gold' ? ' It can take up to 12 hours after your payment, but it is typically quick.' : ''}`, 'View your order'],
@@ -213,7 +215,8 @@ function customerEmail(kind, row) {
 async function deliverNext() {
   return transaction(async client => {
     const { rows: [row] } = await client.query(
-      `SELECT t.*,c.email FROM theme_orders t JOIN orders o ON o.id=t.order_id JOIN customers c ON c.id=o.customer_id
+      `SELECT t.*,c.email,r.name AS version_name,r.changes AS version_changes
+       FROM theme_orders t JOIN orders o ON o.id=t.order_id JOIN customers c ON c.id=o.customer_id LEFT JOIN theme_releases r ON r.id=t.release_id
        WHERE o.status=ANY($1) AND NOT t.downloads_stopped AND t.email_next_at<=now() AND (t.paid_email_sent_at IS NULL OR t.pending_email IS NOT NULL)
        ORDER BY t.email_next_at FOR UPDATE OF t SKIP LOCKED LIMIT 1`, [PAID_STATUSES]
     );

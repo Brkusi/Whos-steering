@@ -66,6 +66,7 @@ function ThemeDownload({ order, onChanged }) {
         {order.canCorrectVin && !correcting && <button className="btn-outline" onClick={() => setCorrecting(true)}>Correct the VIN</button>}
       </div>
     </div>
+    {order.version && <details className="theme-sd"><summary>What’s new in {order.version.name}</summary><ul>{order.version.changes.map(change => <li key={change}>{change}</li>)}</ul><p>Have an older version in your car? Get your theme again and install it over the old one.</p></details>}
     {(order.state === 'ready' || order.restoreFile) && <SdCardFiles order={order} />}
     </div></div>
     {order.restoreFile && <details className="theme-sd"><summary>How to get your SD cards ready</summary>
@@ -97,7 +98,7 @@ export default function ThemeDownloads() {
   if (!orders.length && !error) return null;
   return <section className="theme-downloads" aria-labelledby="theme-downloads-title">
     <div className="theme-downloads-head"><div><p className="theme-label">Your Audi MMI 3G+</p><h2 id="theme-downloads-title">Audi MMI downloads</h2></div><Link to={THEMES_PATH}>View software</Link></div>
-    <div className="theme-release"><div><p className="theme-label">Updates</p><h3>Version 1</h3></div><p>You have the current version. All V1 updates are included, and new files appear here when they are ready. Live gauges and support for select OBD setups are in development.</p></div>
+    <div className="theme-release"><div><p className="theme-label">Updates</p><h3>{orders.find(order => order.version)?.version.name || 'Version 1'}</h3></div><p>All V1 updates are included. We email you when a new version of your files is ready here. Live gauges and support for select OBD setups are in development.</p></div>
     {error ? <p className="theme-error" role="alert">{error}</p> : <p>Each theme download is locked to one VIN. Read the <Link to={INSTALL_PATH}>install steps</Link> before you start. Contact <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a> for support.</p>}
     {orders.map(order => <ThemeDownload key={order.id} order={order} onChanged={load} />)}
   </section>;

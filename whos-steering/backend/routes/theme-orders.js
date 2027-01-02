@@ -2,7 +2,8 @@ const router = require('express').Router();
 const rateLimit = require('express-rate-limit');
 const pool = require('../db/pool');
 const { authRequired, adminRequired } = require('../middleware/auth');
-const { mailReady } = require('../lib/mail');
+const { mailReady, sendEmail } = require('../lib/mail');
+const { themedEmail } = require('../lib/email-theme');
 const { sanitizeText } = require('../lib/security');
 const storage = require('../lib/theme-storage');
 const { checkRestoreCard } = require('../lib/theme-package');
@@ -10,6 +11,7 @@ const themes = require('../lib/theme-orders');
 const { handle, removeFiles, startUpload, checkUpload, release } = require('../lib/theme-release');
 const helper = require('./theme-helper');
 const updates = require('../lib/theme-updates');
+const versions = require('../lib/theme-versions');
 const { vinNeedsSecondLook } = require('../../frontend/src/lib/vin');
 
 const { reject, transaction } = themes;
@@ -47,9 +49,9 @@ router.get('/my', handle(async req => {
     `SELECT t.*,o.status AS order_status,
        EXISTS(SELECT 1 FROM theme_vin_changes v WHERE v.theme_order_id=t.id AND v.status='requested') AS correction_requested,
        (${HAD_FILES}) AS had_files,
-       (${updates.CAN_UPDATE}) AS can_update,(${updates.NEEDS_PHOTOS}) AS needs_photos,c.platinum AS member,d.note AS draft_note,d.photos AS draft_photos
+       (${updates.CAN_UPDATE}) AS can_update,(${updates.NEEDS_PHOTOS}) AS needs_photos,c.platinum AS member,d.note AS draft_note,d.photos AS draft_photos,r.name AS version_name,r.changes AS version_changes
      FROM theme_orders t JOIN orders o ON o.id=t.order_id JOIN customers c ON c.id=o.customer_id
-     LEFT JOIN theme_update_drafts d ON d.theme_order_id=t.id
+     LEFT JOIN theme_update_drafts d ON d.theme_order_id=t.id LEFT JOIN theme_releases r ON r.id=t.release_id
      WHERE o.customer_id=$1 AND o.status NOT IN ('pending','payment_processing') ORDER BY t.created_at DESC,t.order_number`, [req.user.id]
   );
   const { refund_text: refundText, restore_file: restoreFile } = await themes.getSettings();
@@ -67,6 +69,7 @@ router.get('/my', handle(async req => {
     canCorrectVin: themes.canCorrectVin(row),
     tier: row.tier,
     isUpdate: Boolean(row.updates_id),
+    version: row.version_name && row.state === 'ready' ? { name: row.version_name, changes: versions.changeList({ changes: row.version_changes }) } : null,
     sdCard: row.sd_card,
     restoreCard: row.restore_card,
     restoreFile: Boolean(restoreFile && row.had_files),
@@ -209,6 +212,7 @@ router.get('/admin/orders', handle(async req => {
   const { rows } = await pool.query(
     `SELECT t.*,o.status AS order_status,c.email,c.platinum,
        (SELECT u.order_number FROM theme_orders u WHERE u.id=t.updates_id) AS updates_number,
+       (${versions.NEEDS_VERSION}) AS needs_version,
        (SELECT max(d.created_at) FROM theme_downloads d WHERE d.theme_order_id=t.id) AS last_download,
        (SELECT count(*)::int FROM theme_downloads d WHERE d.theme_order_id=t.id) AS downloads,
        (SELECT json_agg(json_build_object('id',v.id,'oldVin',v.old_vin,'newVin',v.new_vin,'status',v.status,'createdAt',v.created_at) ORDER BY v.created_at DESC)
@@ -240,6 +244,7 @@ router.get('/admin/orders', handle(async req => {
     state: ['refunded', 'cancelled'].includes(row.order_status) ? 'refunded' : row.state,
     downloadsStopped: row.downloads_stopped,
     uploadWaiting: row.upload_checked,
+    needsVersion: row.needs_version,
     downloads: row.downloads,
     lastDownload: row.last_download,
     vinChanges: row.vin_changes || [],
@@ -319,6 +324,48 @@ router.post('/admin/helper', handle(async req => ({ code: await helper.createCod
 router.delete('/admin/helper', handle(async () => {
   await helper.removeCode();
   return settingsView();
+}));
+
+// The admin writes down what a new version changes. Nothing is sent by that:
+// each customer gets the email when their own new file is released.
+const EXAMPLE = { order_number: 'WS-1001-1', car: 'a6', detail: 'Audi A6 2012–2015 · Daytona Gray · Black optics', vin: '0001' };
+async function versionView() {
+  const version = await versions.latest();
+  const { rows } = await pool.query(`SELECT t.tier,count(*)::int AS count FROM theme_orders t JOIN orders o ON o.id=t.order_id WHERE ${versions.NEEDS_VERSION} GROUP BY t.tier`);
+  const count = tier => rows.find(row => row.tier === tier)?.count || 0;
+  if (!version) return { version: null };
+  const { subject, html } = versions.updateEmail(EXAMPLE, version);
+  const { rows: [{ used }] } = await pool.query('SELECT count(*)::int AS used FROM theme_orders WHERE release_id=$1', [version.id]);
+  return { version: { id: version.id, name: version.name, changes: version.changes, createdAt: version.created_at }, used, gold: count('gold'), platinum: count('platinum'), email: { subject, html: themedEmail(subject, html) } };
+}
+
+router.get('/admin/version', handle(versionView));
+
+router.post('/admin/version', handle(async req => {
+  const { name, changes } = versions.read(req.body);
+  await pool.query('INSERT INTO theme_releases(name,changes) VALUES($1,$2)', [name, changes]);
+  return versionView();
+}));
+
+router.put('/admin/version/:id', handle(async req => {
+  const { name, changes } = versions.read(req.body);
+  await pool.query('UPDATE theme_releases SET name=$2,changes=$3 WHERE id=$1', [req.params.id, name, changes]);
+  return versionView();
+}));
+
+router.delete('/admin/version/:id', handle(async req => {
+  const { rowCount } = await pool.query('DELETE FROM theme_releases r WHERE id=$1 AND NOT EXISTS(SELECT 1 FROM theme_orders t WHERE t.release_id=r.id)', [req.params.id]);
+  if (!rowCount) throw reject(409, 'Orders already have this version, so it stays.');
+  return versionView();
+}));
+
+router.post('/admin/version-test', rateLimit({ windowMs: 60 * 60 * 1000, max: 20 }), handle(async req => {
+  const version = await versions.latest();
+  if (!version) throw reject(409, 'Write down the update first.');
+  const { rows: [{ email }] } = await pool.query('SELECT email FROM customers WHERE id=$1', [req.user.id]);
+  const { subject, html } = versions.updateEmail(EXAMPLE, version);
+  await sendEmail({ to: email, subject: `TEST: ${subject}`, html });
+  return { email };
 }));
 
 // A made-up VIN, so a file from a test order installs in no car.

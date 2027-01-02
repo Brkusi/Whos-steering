@@ -113,3 +113,8 @@
 .theme-new-look p { margin-top: 6px; }
 @media (max-width: 760px) { .theme-download-layout { grid-template-columns: 1fr; } .theme-download { padding: 14px; } }
 .theme-orders-actions:empty { display: none; }
+
+.theme-sd ul { max-width: 70ch; margin: 10px 0; padding-left: 20px; color: #b4b6bb; }
+.theme-version-email { margin-top: 12px; }
+.theme-version-email summary { min-height: 28px; font-weight: 700; cursor: pointer; }
+.theme-version-email iframe { width: 100%; max-width: 580px; height: 760px; margin-top: 10px; border: 1px solid #383a3f; background: #0d0d0d; }
